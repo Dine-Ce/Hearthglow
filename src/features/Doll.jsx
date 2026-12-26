@@ -1,6 +1,5 @@
 import React from "react";
 import { LaceAvatarFrame, SoftSparkle, Studio } from "../Avatar.jsx";
-import ribbonLineImg from "../assets/decor/ribbon_line.png";
 import { I } from "../art/Art.jsx";
 
 function shrinkImage(file) {
@@ -55,16 +54,6 @@ export function Identity({ ctx, onNext, flying = false }) {
       <SoftSparkle className="bgSp bgSp4" />
 
       <div className={"idCardShell" + (flying ? " flyAway" : "")}>
-        {/* 顶部缎带蝴蝶结边条（图2新素材） */}
-        <div className="cardTopRibbonWrap" aria-hidden="true">
-          <img
-            className="cardTopRibbonImg"
-            src={ribbonLineImg}
-            alt=""
-            draggable="false"
-          />
-        </div>
-
         <div className="idCardBody">
           {/* 蕾丝花边角标 */}
           <span className="laceCorner tl" aria-hidden="true" />

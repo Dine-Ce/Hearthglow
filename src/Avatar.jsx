@@ -1,22 +1,19 @@
 import React, { useState } from "react";
 import baseImg from "./assets/avatar/base.webp";
-import hairCream from "./assets/avatar/hair_cream.webp";
+import hairCreamFull from "./assets/avatar/hair_cream_full.webp";
 import laceSquareFrameImg from "./assets/avatar/lace_square_frame.png";
 import catLaceImg from "./assets/decor/cat_lace.png";
 import { I } from "./art/Art.jsx";
 import { LIB, PARTS, freshLook } from "./state.js";
 
 // 发型素材：下标与 LIB.hair 的编号一一对应，null = 素体（不戴发型）
-export const HAIR_IMG = [null, hairCream];
+export const HAIR_IMG = [null, hairCreamFull];
 
 export function Avatar({ look, className = "" }) {
   const hair = HAIR_IMG[look?.parts?.hair?.id] || null;
   return (
     <span className={"avatar " + className} aria-hidden="true">
-      <img src={baseImg} alt="" draggable="false" />
-      {hair && (
-        <img className="hairLayer" src={hair} alt="" draggable="false" />
-      )}
+      <img src={hair || baseImg} alt="" draggable="false" />
     </span>
   );
 }

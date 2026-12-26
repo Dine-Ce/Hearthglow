@@ -51,20 +51,77 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 scripts/gen_icons.py
 
-      - name: Generate fixed signing keystore
+      - name: Enable transparent edge-to-edge status bar
         run: |
-          keytool -genkeypair -v \
-            -keystore android/hearthglow.jks \
-            -alias hearthglow \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass "hearthglow-key-2026" \
-            -keypass "hearthglow-key-2026" \
-            -dname "CN=Hearthglow, OU=Town, O=Hearthglow, L=JCity, ST=Zhejiang, C=CN"
-          # 配置 gradle 使用该 keystore 进行 release / debug 签名
-          sed -i '/signingConfigs {/a \        fixedRelease {\n            storeFile file("hearthglow.jks")\n            storePassword "hearthglow-key-2026"\n            keyAlias "hearthglow"\n            keyPassword "hearthglow-key-2026"\n        }' android/app/build.gradle
-          sed -i 's/signingConfig signingConfigs.debug/signingConfig signingConfigs.fixedRelease/' android/app/build.gradle
+          cat > android/app/src/main/res/values/styles.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+                  <item name="colorPrimary">#f1ecf7</item>
+                  <item name="colorPrimaryDark">#f1ecf7</item>
+                  <item name="colorAccent">#9b84be</item>
+              </style>
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:background">@null</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+                  <item name="android:windowLightStatusBar">true</item>
+                  <item name="android:windowLightNavigationBar">true</item>
+                  <item name="android:windowTranslucentStatus">false</item>
+                  <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+              </style>
+              <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+                  <item name="android:background">@drawable/splash</item>
+              </style>
+          </resources>
+          EOF
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN_ACT" ]; then
+            python3 - << 'PY'
+          import glob
+          p = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)[0]
+          with open(p, "r", encoding="utf-8") as f:
+              src = f.read()
+          if "setDecorFitsSystemWindows" not in src:
+              src = src.replace(
+                  "import com.getcapacitor.BridgeActivity;",
+                  "import android.os.Bundle;\nimport android.graphics.Color;\nimport androidx.core.view.WindowCompat;\nimport com.getcapacitor.BridgeActivity;"
+              )
+              src = src.replace(
+                  "public class MainActivity extends BridgeActivity {}",
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n        getWindow().setStatusBarColor(Color.TRANSPARENT);\n        getWindow().setNavigationBarColor(Color.TRANSPARENT);\n    }\n}"
+              )
+              with open(p, "w", encoding="utf-8") as f:
+                  f.write(src)
+          PY
+          fi
+
+      - name: Configure fixed signing keystore
+        run: |
+          cp scripts/hearthglow.p12 android/app/hearthglow.p12
+          python3 - << 'PY'
+          with open("android/app/build.gradle", "r", encoding="utf-8") as f:
+              g = f.read()
+          sig_block = '''    signingConfigs {
+        fixedRelease {
+            storeFile file("hearthglow.p12")
+            storePassword "hearthglow-key-2026"
+            keyAlias "hearthglow"
+            keyPassword "hearthglow-key-2026"
+            storeType "PKCS12"
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixedRelease
+        }'''
+          if "signingConfigs" not in g:
+              g = g.replace("    buildTypes {", sig_block, 1)
+          with open("android/app/build.gradle", "w", encoding="utf-8") as f:
+              f.write(g)
+          PY
 
       - name: Build Debug APK
         working-directory: android

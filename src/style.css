@@ -1272,32 +1272,10 @@ main.onboarding.unifiedSetup {
   position: relative;
   z-index: 2;
   width: min(100%, 396px);
-  padding-top: 22px;
   transition: transform 0.48s cubic-bezier(0.32, 0, 0.2, 1), opacity 0.42s ease;
 }
 .idCardShell.flyAway {
   animation: cardFlyAway 0.48s cubic-bezier(0.36, 0, 0.66, -0.3) forwards;
-}
-.cardTopRibbonWrap {
-  position: absolute;
-  top: 34px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 90%;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  z-index: 4;
-  pointer-events: none;
-}
-.cardTopRibbonImg {
-  width: 140%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  filter: drop-shadow(0 2px 4px #afa0c733);
 }
 .idCardBody {
   position: relative;
@@ -1457,11 +1435,18 @@ main.onboarding.unifiedSetup {
   color: #8c7ca3;
   font-weight: 700;
 }
-.idNameBox input {
-  margin: 0;
-  padding: 1px 0;
-  border: 0;
-  background: none;
+label.idNameBox > input,
+.idNameBox input,
+.idNameBox input:focus,
+.idNameBox input:-webkit-autofill {
+  margin: 0 !important;
+  padding: 2px 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: 0 0 0 1000px #f8f5fc inset !important;
+  -webkit-text-fill-color: #4f4461 !important;
   font-size: 17px;
   font-weight: 700;
   color: #4f4461;
