@@ -22,6 +22,7 @@ import {
   work,
   complete,
 } from "./state.js";
+import { APP_VERSION, checkUpdate } from "./updater.js";
 import "./style.css";
 const titles = {
   save: "小镇存档",
@@ -185,7 +186,25 @@ function Diary({ ctx }) {
   );
 }
 function Settings({ ctx }) {
-  const { s, patch, setPanel } = ctx;
+  const { s, patch, setPanel, tell } = ctx;
+  const [checking, setChecking] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState(null);
+  async function onCheckUpdate() {
+    setChecking(true);
+    setUpdateInfo(null);
+    const res = await checkUpdate();
+    setChecking(false);
+    if (!res.ok) {
+      tell("暂时连不上更新源：" + (res.reason || "请稍后再试"));
+      return;
+    }
+    if (res.hasUpdate) {
+      setUpdateInfo(res);
+      tell(`发现新版本 v${res.remote}`);
+    } else {
+      tell(`已经是最新版 v${res.current}`);
+    }
+  }
   return (
     <div className="stack">
       <div className="row spread">
@@ -206,7 +225,21 @@ function Settings({ ctx }) {
       </div>
       <button onClick={() => setPanel("rooms")}>门与日记本</button>
       <button onClick={() => setPanel("save")}>导出或恢复存档</button>
-      <small>Hearthglow · {`com.hearthglow.town`} · 网页原型</small>
+      <button disabled={checking} onClick={onCheckUpdate}>
+        {checking ? "正在检查更新…" : "检查更新"}
+      </button>
+      {updateInfo && (
+        <div className="note">
+          <b>发现新版本 v{updateInfo.remote}</b>
+          {updateInfo.notes && <p>{updateInfo.notes}</p>}
+          {updateInfo.apkUrl && (
+            <a href={updateInfo.apkUrl} target="_blank" rel="noreferrer">
+              下载安装包
+            </a>
+          )}
+        </div>
+      )}
+      <small>Hearthglow v{APP_VERSION} · {`com.hearthglow.town`}</small>
     </div>
   );
 }

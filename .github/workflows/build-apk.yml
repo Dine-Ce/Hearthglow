@@ -43,6 +43,11 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Generate Android app icon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/gen_icons.py
+
       - name: Build Debug APK
         working-directory: android
         run: |

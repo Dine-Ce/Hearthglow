@@ -485,7 +485,7 @@ label {
   font-weight: 600;
   line-height: 1.7;
 }
-label > input:not([type="checkbox"], [type="range"]),
+label > input:not([type="checkbox"], [type="range"], [type="file"]),
 textarea,
 select {
   padding: 10px 13px;
@@ -502,7 +502,10 @@ label.nameLine > input {
   margin: 0;
   padding-inline: 0;
 }
-input[type="file"] {
+input[type="file"],
+label > input[type="file"],
+.laceFrameWrap input,
+.upload input {
   display: none;
 }
 textarea {
