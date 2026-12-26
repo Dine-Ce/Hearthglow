@@ -24,6 +24,8 @@ import {
   nextCottageId,
 } from "./state.js";
 import { APP_VERSION } from "./updater.js";
+import { Account } from "./features/Account.jsx";
+import { loadSession } from "./supabase.js";
 import "./style.css";
 const titles = {
   save: "小镇存档",
@@ -543,7 +545,8 @@ function App() {
     [toast, setToast] = useState(""),
     [storageError, E] = useState(false),
     [preview, setPreview] = useState(null),
-    [visitingTarget, setVisitingTarget] = useState(null);
+    [visitingTarget, setVisitingTarget] = useState(null),
+    [session, setSession] = useState(loadSession);
   const timer = useRef();
   const a = s.assistants.find((x) => x.id === s.active) || s.assistants[0];
   const patch = (o) => setS((v) => ({ ...v, ...o }));
@@ -600,15 +603,13 @@ function App() {
     setPage,
     visitingTarget,
     setVisitingTarget,
+    session,
+    setSession,
   };
   const panes = {
     settings: <Settings ctx={ctx} />,
     save: <Saves ctx={ctx} />,
-    me: (
-      <div className="stack">
-        <small className="caption">这里先留白，晚点再加</small>
-      </div>
-    ),
+    me: <Account ctx={ctx} />,
     coins: <CoinsGuide ctx={ctx} />,
     assistant: <Assistant ctx={ctx} />,
     cafe: <Shop ctx={ctx} shop="cafe" />,
