@@ -9,16 +9,35 @@ import {
   safeLook,
   isHex,
   chatEndpoint,
+  fetchModels,
   complete,
   importSave,
   exportSave,
 } from "../state.js";
 export function Api({ ctx }) {
-  const { s, patch, secret, setSecret } = ctx;
+  const { s, patch, secret, setSecret, tell } = ctx;
+  const [models, setModels] = useState([]);
+  const [loadingModels, setLoadingModels] = useState(false);
   const change = (k, v) => {
-    if (k === "url") setSecret("");
+    if (k === "url") {
+      setSecret("");
+      setModels([]);
+    }
     patch({ api: { ...s.api, [k]: v.trim() } });
   };
+  async function loadModels() {
+    setLoadingModels(true);
+    try {
+      const list = await fetchModels(s.api.url, secret);
+      setModels(list);
+      if (!s.api.model && list[0]) patch({ api: { ...s.api, model: list[0] } });
+      tell?.(`读取到 ${list.length} 个模型`);
+    } catch (e) {
+      tell?.(e.message);
+    } finally {
+      setLoadingModels(false);
+    }
+  }
   return (
     <div className="stack">
       <p>使用兼容 OpenAI 的聊天接口，也可以先离线逛逛</p>
@@ -33,15 +52,6 @@ export function Api({ ctx }) {
         />
       </label>
       <label>
-        模型名
-        <input
-          value={s.api.model}
-          maxLength="150"
-          onChange={(e) => change("model", e.target.value)}
-          placeholder="填写服务商提供的模型名"
-        />
-      </label>
-      <label>
         API Key
         <input
           type="password"
@@ -51,8 +61,47 @@ export function Api({ ctx }) {
           onChange={(e) => setSecret(e.target.value)}
         />
       </label>
+      <div className="stack">
+        <div className="row">
+          <button
+            type="button"
+            className="soft grow"
+            disabled={loadingModels || !s.api.url.trim() || !secret.trim()}
+            onClick={loadModels}
+          >
+            {loadingModels ? "读取中…" : "读取模型"}
+          </button>
+        </div>
+        {models.length > 0 && (
+          <label>
+            选择已读取的模型
+            <select
+              value={models.includes(s.api.model) ? s.api.model : ""}
+              onChange={(e) => {
+                if (e.target.value) change("model", e.target.value);
+              }}
+            >
+              <option value="">点此选择模型（共 {models.length} 个）</option>
+              {models.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <label>
+        模型名
+        <input
+          value={s.api.model}
+          maxLength="150"
+          onChange={(e) => change("model", e.target.value)}
+          placeholder="填写或从上面读取选择模型名"
+        />
+      </label>
       <p className="note">
-        只在你点击发送或让小机自捏时联网。请核对服务商地址，Key
+        只在你点击发送、读取模型或让小机自捏时联网。请核对服务商地址，Key
         不写入存档，换地址后要重填。浏览器直连需要接口允许跨域。
       </p>
     </div>

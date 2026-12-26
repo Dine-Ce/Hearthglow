@@ -8,7 +8,7 @@ export const PARTS = {
   hair: "发型",
   clothes: "衣服",
   shoes: "鞋子",
-  eyes: "眼睛",
+  eyes: "表情",
   accessory: "饰品",
 };
 export const LIB = {
@@ -308,6 +308,41 @@ export function chatEndpoint(input) {
       ? "/v1/chat/completions"
       : `${path}/chat/completions`;
   return url.toString();
+}
+export function modelsEndpoint(input) {
+  const url = new URL(chatEndpoint(input));
+  url.pathname = url.pathname.replace(/\/chat\/completions$/, "/models");
+  return url.toString();
+}
+export async function fetchModels(apiUrl, key) {
+  if (!apiUrl.trim()) throw new Error("请先填写 API 地址");
+  if (!key.trim()) throw new Error("请先填写 API Key");
+  let res;
+  try {
+    res = await fetch(modelsEndpoint(apiUrl), {
+      method: "GET",
+      redirect: "error",
+      credentials: "omit",
+      headers: {
+        Authorization: `Bearer ${key.trim()}`,
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) {
+    if (e instanceof TypeError && /URL/i.test(e.message))
+      throw new Error("API 地址无效");
+    if (e.message.startsWith("请输入")) throw e;
+    throw new Error("读取失败：检查地址、网络和 API 的跨域设置");
+  }
+  if (!res.ok) throw new Error(`接口返回 HTTP ${res.status}`);
+  const data = await res.json();
+  const list = Array.isArray(data?.data)
+    ? data.data.map((m) => (typeof m?.id === "string" ? m.id.trim() : "")).filter(Boolean)
+    : Array.isArray(data?.models)
+      ? data.models.map((m) => (typeof m === "string" ? m.trim() : m?.id?.trim() || "")).filter(Boolean)
+      : [];
+  if (!list.length) throw new Error("未读取到可用模型");
+  return [...new Set(list)].sort();
 }
 export async function complete(api, key, messages) {
   if (!key.trim() || !api.model.trim())

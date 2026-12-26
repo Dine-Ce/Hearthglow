@@ -186,9 +186,10 @@ function Diary({ ctx }) {
   );
 }
 function Settings({ ctx }) {
-  const { s, patch, setPanel, tell } = ctx;
+  const { s, patch, setS, setSecret, setPanel, setPage, setArea, tell } = ctx;
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
+  const [confirmReset, setConfirmReset] = useState(false);
   async function onCheckUpdate() {
     setChecking(true);
     setUpdateInfo(null);
@@ -228,6 +229,32 @@ function Settings({ ctx }) {
       <button disabled={checking} onClick={onCheckUpdate}>
         {checking ? "正在检查更新…" : "检查更新"}
       </button>
+      {confirmReset ? (
+        <div className="note">
+          <b>确定要清空进度并回到创建角色界面吗？</b>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button onClick={() => setConfirmReset(false)}>取消</button>
+            <button
+              className="primary"
+              onClick={() => {
+                localStorage.removeItem(KEY);
+                setS(fresh());
+                setSecret("");
+                setPage("town");
+                setArea("outside");
+                setPanel(null);
+                tell("已重置，回到创建角色界面");
+              }}
+            >
+              确认重头开始
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={() => setConfirmReset(true)}>
+          重新测试（从头开始）
+        </button>
+      )}
       {updateInfo && (
         <div className="note">
           <b>发现新版本 v{updateInfo.remote}</b>
