@@ -1,5 +1,6 @@
 import React from "react";
 import { LaceAvatarFrame, SoftSparkle, Studio } from "../Avatar.jsx";
+import ribbonLineImg from "../assets/decor/ribbon_line.png";
 import { I } from "../art/Art.jsx";
 
 function shrinkImage(file) {
@@ -54,23 +55,15 @@ export function Identity({ ctx, onNext, flying = false }) {
       <SoftSparkle className="bgSp bgSp4" />
 
       <div className={"idCardShell" + (flying ? " flyAway" : "")}>
-        {/* 顶部缎带蝴蝶结装饰 */}
-        <svg className="cardTopRibbon" viewBox="0 0 180 44" aria-hidden="true">
-          <path
-            d="M6 28 Q50 38 90 24 Q130 38 174 28"
-            fill="none"
-            stroke="#e3ced5"
-            strokeWidth="4"
-            strokeLinecap="round"
+        {/* 顶部缎带蝴蝶结边条（图2新素材） */}
+        <div className="cardTopRibbonWrap" aria-hidden="true">
+          <img
+            className="cardTopRibbonImg"
+            src={ribbonLineImg}
+            alt=""
+            draggable="false"
           />
-          <g stroke="#c8b0b8" strokeWidth="1.3" strokeLinejoin="round">
-            <path d="M90 22 C74 3 52 10 58 24 C54 38 75 39 90 22Z" fill="#efe1e6" />
-            <path d="M90 22 C106 3 128 10 122 24 C126 38 105 39 90 22Z" fill="#efe1e6" />
-            <path d="M84 26 L75 41 L82 37 L87 31Z" fill="#e8d5dc" />
-            <path d="M96 26 L105 41 L98 37 L93 31Z" fill="#e8d5dc" />
-            <ellipse cx="90" cy="22" rx="6" ry="7" fill="#f7f1f3" />
-          </g>
-        </svg>
+        </div>
 
         <div className="idCardBody">
           {/* 蕾丝花边角标 */}
@@ -91,7 +84,7 @@ export function Identity({ ctx, onNext, flying = false }) {
             </span>
           </div>
 
-          {/* 卡片主体：左蕾丝头像框，右昵称与ID */}
+          {/* 卡片主体：左方形蕾丝头像框，右昵称与ID */}
           <div className="idCardMain">
             <div className="idAvatarCol">
               <LaceAvatarFrame src={human.avatar} onPick={handleAvatar} />

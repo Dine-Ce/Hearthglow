@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import baseImg from "./assets/avatar/base.webp";
 import hairCream from "./assets/avatar/hair_cream.webp";
-import laceFrameImg from "./assets/avatar/lace_frame.png";
+import laceSquareFrameImg from "./assets/avatar/lace_square_frame.png";
+import catLaceImg from "./assets/decor/cat_lace.png";
 import { I } from "./art/Art.jsx";
 import { LIB, PARTS, freshLook } from "./state.js";
 
@@ -49,10 +50,10 @@ export function SoftSparkle({ className = "" }) {
   );
 }
 
-// 蕾丝蝴蝶结头像框（使用用户选定的圆形蕾丝蝴蝶结素材）
+// 方形紫色蝴蝶结蕾丝头像框（图3新素材）
 export function LaceAvatarFrame({ src, onPick }) {
   return (
-    <label className="laceFrameWrap" title="点击上传头像">
+    <label className="laceSquareWrap" title="点击上传头像">
       <input
         type="file"
         accept="image/*"
@@ -62,7 +63,7 @@ export function LaceAvatarFrame({ src, onPick }) {
           if (file) onPick(file);
         }}
       />
-      <div className="laceFrameInner">
+      <div className="laceSquareInner">
         {src ? (
           <img src={src} alt="头像" />
         ) : (
@@ -73,8 +74,8 @@ export function LaceAvatarFrame({ src, onPick }) {
         )}
       </div>
       <img
-        className="laceFrameImg"
-        src={laceFrameImg}
+        className="laceSquareImg"
+        src={laceSquareFrameImg}
         alt=""
         draggable="false"
         aria-hidden="true"
@@ -85,7 +86,7 @@ export function LaceAvatarFrame({ src, onPick }) {
 
 const FACE_PARTS = new Set(["eyes"]);
 
-// 素材版捏脸工作台：静稳展示素体；选全身部件完整露出，切到五官自动放大到脸
+// 素材版捏脸工作台：静稳展示素体；选全身部件完整露出，切到五官自动放大到脸；底部改用小猫蕾丝花边
 export function Studio({ look, onChange, extra, fullScreen = false, footer = null }) {
   const [part, setPart] = useState("hair");
   const options = LIB[look.library][part] || [];
@@ -103,6 +104,13 @@ export function Studio({ look, onChange, extra, fullScreen = false, footer = nul
         <SoftSparkle className="sp2" />
         <SoftSparkle className="sp3" />
         <Avatar look={look} className="stageDoll" />
+        <img
+          className="stageCatLace"
+          src={catLaceImg}
+          alt=""
+          draggable="false"
+          aria-hidden="true"
+        />
       </div>
       <div className="studioDrawer">
         <div className="studioControls">
