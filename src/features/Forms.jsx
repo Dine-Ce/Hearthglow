@@ -6,6 +6,7 @@ import {
   FIELDS,
   LIB,
   splitMemory,
+  mergeMemory,
   safeLook,
   isHex,
   chatEndpoint,
@@ -124,7 +125,7 @@ export function MemoryFields({ value, onChange }) {
     </div>
   );
 }
-export function MemoryImport({ ctx, preview, setPreview, after }) {
+export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false }) {
   const { s, patch, tell } = ctx;
   async function load(e) {
     const f = e.target.files[0];
@@ -155,32 +156,59 @@ export function MemoryImport({ ctx, preview, setPreview, after }) {
             </p>
           )}
           <p>
-            导入预览 · 只保留识别到的部分，每栏最多 5
-            万字，可修改。确认会替换当前三栏。
+            {askMerge
+              ? "导入预览 · 可先修改，下面选「覆盖」或「去重增加」。"
+              : "导入预览 · 只保留识别到的部分，每栏最多 5 万字，可修改。确认会替换当前三栏。"}
           </p>
           <MemoryFields
             value={preview.result}
             onChange={(result) => setPreview({ ...preview, result })}
           />
-          <div className="row">
-            <button onClick={() => setPreview(null)}>取消预览</button>
-            <button
-              className="primary"
-              onClick={() => {
-                patch({ memory: preview.result });
-                setPreview(null);
-                tell("记忆已装进小镇");
-                after?.();
-              }}
-            >
-              确认导入
-            </button>
+          <div className="row wrap">
+            <button onClick={() => setPreview(null)}>取消</button>
+            {askMerge ? (
+              <>
+                <button
+                  onClick={() => {
+                    patch({ memory: preview.result });
+                    setPreview(null);
+                    tell("已覆盖当前记忆");
+                    after?.();
+                  }}
+                >
+                  覆盖导入
+                </button>
+                <button
+                  className="primary grow"
+                  onClick={() => {
+                    patch({ memory: mergeMemory(s.memory, preview.result) });
+                    setPreview(null);
+                    tell("已去重增加新记忆");
+                    after?.();
+                  }}
+                >
+                  去重增加
+                </button>
+              </>
+            ) : (
+              <button
+                className="primary grow"
+                onClick={() => {
+                  patch({ memory: preview.result });
+                  setPreview(null);
+                  tell("记忆已装进小镇");
+                  after?.();
+                }}
+              >
+                确认导入
+              </button>
+            )}
           </div>
         </>
       ) : (
         <small>
           {Object.values(s.memory).some(Boolean)
-            ? "已有记忆 · 可在小手机里查看"
+            ? "已有记忆 · 可在设置或小手机里继续导入"
             : "自定义格式需要手动校对，不读取整个备份包"}
         </small>
       )}
@@ -189,28 +217,45 @@ export function MemoryImport({ ctx, preview, setPreview, after }) {
 }
 export function Companion({ ctx }) {
   const { a, editA } = ctx;
+  const cottageId = /^sweetie_\d{8}$/.test(a.cottageId || "")
+    ? a.cottageId
+    : "sweetie_00000000";
   return (
     <div className="stack">
+      <div className="idNumRow cottageRow">
+        <span className="idNumTag">小屋编号</span>
+        <span className="idNumVal">{cottageId}</span>
+      </div>
       <label>
         小机的名字
         <input
           maxLength="24"
           value={a.name}
-          placeholder="给新邻居起个名字"
+          placeholder="写下 TA 的名字"
           onChange={(e) => editA({ name: e.target.value })}
         />
       </label>
       <label>
         小机提示词
         <textarea
-          rows={8}
+          rows={6}
           value={a.prompt}
           maxLength="50000"
           placeholder="性格、语气，还有你们之间的故事……"
           onChange={(e) => editA({ prompt: e.target.value })}
         />
       </label>
-      <small>也可以先留空，搬进去后再慢慢写</small>
+      <label>
+        你们最近一次聊天聊了什么？
+        <textarea
+          rows={4}
+          value={a.lastChat || ""}
+          maxLength="4000"
+          placeholder="写一点最近聊过的话，让 TA 刚搬进来就接得上话……"
+          onChange={(e) => editA({ lastChat: e.target.value })}
+        />
+      </label>
+      <small>也可以先留空，住进小屋后再慢慢补</small>
     </div>
   );
 }
@@ -353,7 +398,7 @@ const steps = [
   "捏一个自己",
   "连接聊天模型",
   "带上旧记忆",
-  "认识你的小机",
+  "接你的小机回家",
   "小机的模样",
 ];
 export function Onboard({ ctx }) {
@@ -406,16 +451,6 @@ export function Onboard({ ctx }) {
   if (step === 0 || step === 1) {
     return (
       <main className={"onboarding fullStage " + (trans ? "anim-" + trans : "")}>
-        <div className="stageFloatTop rightOnly">
-          <button
-            type="button"
-            className="pillAction"
-            onClick={() => setPanel("save")}
-          >
-            <I n="save" size={15} />
-            存档
-          </button>
-        </div>
         <div className="transitionPane" key={step}>
           {step === 0 ? (
             <Identity ctx={ctx} flying={cardFlying} onNext={() => advance()} />
@@ -435,16 +470,6 @@ export function Onboard({ ctx }) {
   }
   return (
     <main className={"onboarding unifiedSetup " + (trans ? "anim-" + trans : "")}>
-      <div className="stageFloatTop rightOnly">
-        <button
-          type="button"
-          className="pillAction"
-          onClick={() => setPanel("save")}
-        >
-          <I n="save" size={15} />
-          存档
-        </button>
-      </div>
       <section className="setupHead">
         <span className="eyebrow">Hearthglow · 小镇入住</span>
         <h1>{steps[step]}</h1>

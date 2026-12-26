@@ -99,7 +99,6 @@ export function Studio({ look, onChange, extra, fullScreen = false, footer = nul
   return (
     <div className={"dollStudio" + (fullScreen ? " isFull" : "")}>
       <div className={"dollStage" + (zoomFace ? " zoomFace" : "")}>
-        <StageBow className="stageBowTop" />
         <SoftSparkle className="sp1" />
         <SoftSparkle className="sp2" />
         <SoftSparkle className="sp3" />

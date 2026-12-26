@@ -21,8 +21,9 @@ import {
   THEMES,
   work,
   complete,
+  nextCottageId,
 } from "./state.js";
-import { APP_VERSION, checkUpdate } from "./updater.js";
+import { APP_VERSION } from "./updater.js";
 import "./style.css";
 const titles = {
   save: "小镇存档",
@@ -187,25 +188,7 @@ function Diary({ ctx }) {
 }
 function Settings({ ctx }) {
   const { s, patch, setS, setSecret, setPanel, setPage, setArea, tell } = ctx;
-  const [checking, setChecking] = useState(false);
-  const [updateInfo, setUpdateInfo] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  async function onCheckUpdate() {
-    setChecking(true);
-    setUpdateInfo(null);
-    const res = await checkUpdate();
-    setChecking(false);
-    if (!res.ok) {
-      tell("暂时连不上更新源：" + (res.reason || "请稍后再试"));
-      return;
-    }
-    if (res.hasUpdate) {
-      setUpdateInfo(res);
-      tell(`发现新版本 v${res.remote}`);
-    } else {
-      tell(`已经是最新版 v${res.current}`);
-    }
-  }
   return (
     <div className="stack">
       <div className="row spread">
@@ -224,11 +207,8 @@ function Settings({ ctx }) {
           </button>
         ))}
       </div>
+      <button onClick={() => setPanel("memoryImport")}>导入记忆</button>
       <button onClick={() => setPanel("rooms")}>门与日记本</button>
-      <button onClick={() => setPanel("save")}>导出或恢复存档</button>
-      <button disabled={checking} onClick={onCheckUpdate}>
-        {checking ? "正在检查更新…" : "检查更新"}
-      </button>
       {confirmReset ? (
         <div className="note">
           <b>确定要清空进度并回到创建角色界面吗？</b>
@@ -254,17 +234,6 @@ function Settings({ ctx }) {
         <button onClick={() => setConfirmReset(true)}>
           重新测试（从头开始）
         </button>
-      )}
-      {updateInfo && (
-        <div className="note">
-          <b>发现新版本 v{updateInfo.remote}</b>
-          {updateInfo.notes && <p>{updateInfo.notes}</p>}
-          {updateInfo.apkUrl && (
-            <a href={updateInfo.apkUrl} target="_blank" rel="noreferrer">
-              下载安装包
-            </a>
-          )}
-        </div>
       )}
       <small>Hearthglow v{APP_VERSION} · {`com.hearthglow.town`}</small>
     </div>
@@ -310,14 +279,17 @@ function Chat({ ctx }) {
     let i = 2;
     while (s.assistants.some((a) => a.id === String(i).padStart(2, "0"))) i++;
     const id = String(i).padStart(2, "0");
+    const cottageId = nextCottageId(s.assistants);
     patch({
       active: id,
       assistants: [
         ...s.assistants,
         {
           id,
-          name: "新邻居",
+          cottageId,
+          name: "",
           prompt: "",
+          lastChat: "",
           look: freshLook("male"),
           messages: [],
         },
@@ -339,6 +311,7 @@ function Chat({ ctx }) {
     try {
       const system = [
         a.prompt,
+        a.lastChat ? `最近一次聊天记录/摘要：\n${a.lastChat}` : "",
         s.memory.persona,
         s.memory.memory,
         s.memory.summary,
@@ -377,9 +350,9 @@ function Chat({ ctx }) {
           <I n="back" />
         </button>
         <Logo />
-        <button className="quiet" onClick={() => setPanel("save")}>
-          <I n="save" />
-          存档
+        <button className="quiet" onClick={() => setPanel("memoryImport")}>
+          <I n="load" />
+          导入记忆
         </button>
       </header>
       <div className="card chatHeading">
@@ -584,6 +557,7 @@ function App() {
         ctx={ctx}
         preview={preview}
         setPreview={setPreview}
+        askMerge
         after={() => setPanel(null)}
       />
     ),

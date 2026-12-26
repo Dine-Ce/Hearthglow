@@ -59,6 +59,45 @@ export const freshLook = (library = "female") => ({
     ]),
   ),
 });
+export function nextCottageId(assistants = []) {
+  const used = new Set(
+    assistants.map((x) => x?.cottageId).filter((id) => /^sweetie_\d{8}$/.test(id)),
+  );
+  let i = 0;
+  while (used.has(`sweetie_${String(i).padStart(8, "0")}`)) i++;
+  return `sweetie_${String(i).padStart(8, "0")}`;
+}
+export function mergeMemory(existing, incoming) {
+  const out = {};
+  for (const k of Object.keys(FIELDS)) {
+    const a = String(existing?.[k] || "").trim();
+    const b = String(incoming?.[k] || "").trim();
+    if (!a) {
+      out[k] = b.slice(0, 50000);
+      continue;
+    }
+    if (!b) {
+      out[k] = a.slice(0, 50000);
+      continue;
+    }
+    const seen = new Set(
+      a
+        .split(/\r?\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean),
+    );
+    const additions = [];
+    for (const line of b.split(/\r?\n+/)) {
+      const trimmed = line.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        additions.push(line);
+      }
+    }
+    out[k] = (additions.length ? `${a}\n${additions.join("\n")}` : a).slice(0, 50000);
+  }
+  return out;
+}
 export function fresh() {
   return {
     version: 1,
@@ -66,7 +105,15 @@ export function fresh() {
     done: false,
     human: { name: "", id: "000000", avatar: "", look: freshLook() },
     assistants: [
-      { id: "01", name: "", prompt: "", look: freshLook("male"), messages: [] },
+      {
+        id: "01",
+        cottageId: "sweetie_00000000",
+        name: "",
+        prompt: "",
+        lastChat: "",
+        look: freshLook("male"),
+        messages: [],
+      },
     ],
     active: "01",
     api: { url: "", model: "" },
@@ -124,10 +171,16 @@ export function importSave(raw) {
     if (seen.has(id)) id = `slot-${i + 1}`;
     while (seen.has(id)) id += "x";
     seen.add(id);
+    const rawCottage = str(a.cottageId, 24);
+    const cottageId = /^sweetie_\d{8}$/.test(rawCottage)
+      ? rawCottage
+      : `sweetie_${String(i).padStart(8, "0")}`;
     return {
       id,
+      cottageId,
       name: str(a.name, 32),
       prompt: str(a.prompt),
+      lastChat: str(a.lastChat, 4000),
       look: safeLook(a.look, "male"),
       messages: (Array.isArray(a.messages) ? a.messages : [])
         .filter(
