@@ -130,10 +130,6 @@ function CoinsGuide({ ctx }) {
       </div>
       <div className="coinGuideList">
         <div className="coinGuideItem">
-          <b>☕ 让小机打工</b>
-          <small>前往街区的打工咖啡馆，每班 +30 金币</small>
-        </div>
-        <div className="coinGuideItem">
           <b>🐷 别人家小机的存钱罐</b>
           <small>去邻居小屋串门时有机会翻到（待开放）</small>
         </div>

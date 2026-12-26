@@ -12,6 +12,7 @@ import {
   VISIT,
 } from "../state.js";
 import grassBgImg from "../assets/decor/yard_grass_bg.webp";
+import streetMapImg from "../assets/decor/street_map.webp";
 import house1Cut from "../assets/houses/house_1_cut.webp";
 import house2Cut from "../assets/houses/house_2_cut.webp";
 import house3Cut from "../assets/houses/house_3_cut.webp";
@@ -30,11 +31,26 @@ const HOUSE_PREVIEWS = {
   house_3: house3Preview,
 };
 
-const shops = { cafe: "打工咖啡馆", wear: "衣饰铺", home: "家具小店" };
-const WORLD_W = 1080;
-const WORLD_H = 1280;
-// 小日记本位置由小机自行决定，不开放给人类手动布置
-const BOT_DIARY_POS = { x: 64, y: 69 };
+const YARD_W = 1080;
+const YARD_H = 1280;
+const STREET_W = 1448;
+const STREET_H = 1086;
+
+// 新街区 9 家店铺热区（对应 street_map.webp 百分比位置）
+const STREET_SPOTS = [
+  { id: "dollshop", name: "璃光人偶工坊", x: 16.5, y: 18, panel: "wear" },
+  { id: "salon", name: "奶油云护发沙龙", x: 50, y: 18, panel: null },
+  { id: "petshop", name: "三喵街角宠物屋", x: 83.5, y: 18, panel: null },
+  { id: "blindbox", name: "歪扭扭盲盒研究所", x: 16.5, y: 50, panel: null },
+  { id: "arcade", name: "白日梦街机厅", x: 50, y: 50, panel: null },
+  { id: "bakery", name: "淡糖烘焙杂货铺", x: 83.5, y: 50, panel: "home" },
+  { id: "lounge", name: "暖炉软椅休息站", x: 16.5, y: 82, panel: null },
+  { id: "tarot", name: "旧书塔罗占星屋", x: 50, y: 82, panel: null },
+  { id: "dock", name: "星河码头", x: 83.5, y: 82, panel: null },
+];
+
+// 小日记本固定放在屋内，由小机自行决定，不开放给人类手动布置
+const BOT_DIARY_POS = { x: 24, y: 69 };
 
 function Item({ id }) {
   return (
@@ -94,7 +110,7 @@ function Item({ id }) {
   );
 }
 
-function Drag({ pos, move, click, children, label, kind = "", disabled = false }) {
+function Drag({ pos, move, click, children, label, kind = "", disabled = false, header = null }) {
   const ref = useRef(null);
   const [held, setHeld] = useState(false);
   function start(e) {
@@ -146,7 +162,8 @@ function Drag({ pos, move, click, children, label, kind = "", disabled = false }
         if (e.detail === 0) click?.();
       }}
     >
-      <span>{children}</span>
+      {header}
+      <span className="dragBody">{children}</span>
     </button>
   );
 }
@@ -174,11 +191,13 @@ export function Town({ ctx }) {
   const diary = useRef({});
   const timer = useRef();
 
-  // Pannable map viewport state
+  // 统一的缩放+拖动地图视口（院子 + 街区）
   const viewportRef = useRef(null);
-  const panState = useRef(null);
+  const pointersRef = useRef(new Map());
+  const panStateRef = useRef(null);
+  const pinchStateRef = useRef(null);
   const didPanRef = useRef(false);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
   const [isPanning, setIsPanning] = useState(false);
 
   const street = area === "street" || area === "visitStreet";
@@ -186,7 +205,13 @@ export function Town({ ctx }) {
   const ownOutside = area === "outside";
   const inside = area === "inside";
   const yardMode = area === "outside" || area === "visit";
+  const pannable = yardMode || street;
   const showNames = s.showNames !== false;
+
+  const worldW = street ? STREET_W : YARD_W;
+  const worldH = street ? STREET_H : YARD_H;
+  const minScale = street ? 0.42 : 0.52;
+  const maxScale = 2.0;
 
   const currentVisit = visitingTarget || VISIT.sweetie_00000001;
   const activeCottageId = visiting
@@ -199,31 +224,47 @@ export function Town({ ctx }) {
     ? { x: 50, y: 44 }
     : s.housePos || { x: 50, y: 44 };
 
-  function clampPan(nx, ny) {
+  function clampView(nx, ny, ns) {
     const el = viewportRef.current;
-    if (!el) return { x: nx, y: ny };
+    const scale = clamp(ns, minScale, maxScale, 1);
+    if (!el) return { x: nx, y: ny, scale };
     const vw = el.clientWidth;
     const vh = el.clientHeight;
-    const minX = Math.min(0, vw - WORLD_W);
-    const minY = Math.min(0, vh - WORLD_H);
+    const sw = worldW * scale;
+    const sh = worldH * scale;
+    // 允许稍微留边（会露出下方模糊背景防止穿帮）
+    const marginX = Math.min(vw * 0.25, 140);
+    const marginY = Math.min(vh * 0.25, 140);
+    const minX = sw <= vw ? (vw - sw) / 2 - marginX : vw - sw - marginX;
+    const maxX = sw <= vw ? (vw - sw) / 2 + marginX : marginX;
+    const minY = sh <= vh ? (vh - sh) / 2 - marginY : vh - sh - marginY;
+    const maxY = sh <= vh ? (vh - sh) / 2 + marginY : marginY;
     return {
-      x: Math.max(minX, Math.min(0, nx)),
-      y: Math.max(minY, Math.min(0, ny)),
+      x: Math.max(minX, Math.min(maxX, nx)),
+      y: Math.max(minY, Math.min(maxY, ny)),
+      scale,
     };
   }
 
-  function centerMap() {
+  function resetView() {
     const el = viewportRef.current;
     if (!el) return;
-    const cx = (el.clientWidth - WORLD_W) / 2;
-    const cy = (el.clientHeight - WORLD_H) / 2;
-    setPan(clampPan(cx, cy));
+    const vw = el.clientWidth;
+    const vh = el.clientHeight;
+    // 街区默认能看到大半张图，院子默认 0.92 缩放居中
+    const defaultScale = street
+      ? clamp(Math.max(vw / worldW, vh / worldH) * 0.9, minScale, 1.0, 0.72)
+      : 0.92;
+    const cx = (vw - worldW * defaultScale) / 2;
+    const cy = (vh - worldH * defaultScale) / 2;
+    setView(clampView(cx, cy, defaultScale));
   }
 
   useEffect(() => {
-    centerMap();
-    window.addEventListener("resize", centerMap);
-    return () => window.removeEventListener("resize", centerMap);
+    if (!pannable) return;
+    resetView();
+    window.addEventListener("resize", resetView);
+    return () => window.removeEventListener("resize", resetView);
   }, [area]);
 
   function speak(t) {
@@ -235,11 +276,15 @@ export function Town({ ctx }) {
   useEffect(() => {
     setArrange(false);
     if (yardMode) {
-      setMe({ x: 44, y: 62 });
+      setMe({ x: 44, y: 63 });
       setBot({ x: 56, y: 61 });
+    } else if (street) {
+      // 街区里站在中央十字路口两边，整齐不打架
+      setMe({ x: 46, y: 66 });
+      setBot({ x: 54, y: 66 });
     } else {
-      setMe({ x: 37, y: 78 });
-      setBot({ x: 66, y: 74 });
+      setMe({ x: 38, y: 78 });
+      setBot({ x: 66, y: 76 });
     }
     say("");
   }, [area]);
@@ -249,8 +294,8 @@ export function Town({ ctx }) {
       () =>
         setBot(
           yardMode
-            ? { x: 38 + Math.random() * 24, y: 55 + Math.random() * 14 }
-            : { x: 18 + Math.random() * 64, y: 62 + Math.random() * 22 },
+            ? { x: 40 + Math.random() * 20, y: 57 + Math.random() * 12 }
+            : { x: 26 + Math.random() * 48, y: 66 + Math.random() * 16 },
         ),
       5600,
     );
@@ -315,24 +360,64 @@ export function Town({ ctx }) {
     patch({ housePos: next });
   }
 
-  // Pan handlers for the large yard map: allow panning even if starting on house/furniture!
   function onMapDown(e) {
-    if (!yardMode || !e.isPrimary) return;
-    // 只有非布置模式下抓小人时才阻止地图拖动
+    if (!pannable) return;
     if (!arrange && e.target.closest(".draggable.person")) return;
-    didPanRef.current = false;
-    panState.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      originX: pan.x,
-      originY: pan.y,
-      moved: false,
-    };
-    setIsPanning(true);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      const pts = [...pointersRef.current.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      pinchStateRef.current = {
+        dist: Math.max(10, dist),
+        midX,
+        midY,
+        originScale: view.scale,
+        originX: view.x,
+        originY: view.y,
+      };
+      panStateRef.current = null;
+      didPanRef.current = true;
+      setIsPanning(true);
+      return;
+    }
+    if (pointersRef.current.size === 1) {
+      didPanRef.current = false;
+      panStateRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        originX: view.x,
+        originY: view.y,
+        moved: false,
+      };
+      setIsPanning(true);
+    }
   }
+
   function onMapMove(e) {
-    const ps = panState.current;
-    if (!ps || !e.isPrimary) return;
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2 && pinchStateRef.current) {
+      const pts = [...pointersRef.current.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const ps = pinchStateRef.current;
+      const el = viewportRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const ratio = dist / ps.dist;
+      const nextScale = clamp(ps.originScale * ratio, minScale, maxScale, ps.originScale);
+      const wx = (ps.midX - rect.left - ps.originX) / ps.originScale;
+      const wy = (ps.midY - rect.top - ps.originY) / ps.originScale;
+      const nx = midX - rect.left - wx * nextScale;
+      const ny = midY - rect.top - wy * nextScale;
+      setView(clampView(nx, ny, nextScale));
+      return;
+    }
+    const ps = panStateRef.current;
+    if (!ps) return;
     const dx = e.clientX - ps.startX;
     const dy = e.clientY - ps.startY;
     if (!ps.moved && Math.hypot(dx, dy) > 6) {
@@ -340,28 +425,47 @@ export function Town({ ctx }) {
       didPanRef.current = true;
     }
     if (ps.moved) {
-      setPan(clampPan(ps.originX + dx, ps.originY + dy));
-    }
-  }
-  function onMapUp(e) {
-    const ps = panState.current;
-    panState.current = null;
-    setIsPanning(false);
-    if (!ps) return;
-    if (!ps.moved && !arrange && !e.target.closest("button")) {
-      const el = viewportRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const wx = e.clientX - rect.left - pan.x;
-      const wy = e.clientY - rect.top - pan.y;
-      setMe({
-        x: clamp((wx / WORLD_W) * 100, 8, 92),
-        y: clamp((wy / WORLD_H) * 100, 12, 92),
-      });
+      setView(clampView(ps.originX + dx, ps.originY + dy, view.scale));
     }
   }
 
-  function moveInsideOrStreet(e) {
+  function onMapUp(e) {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchStateRef.current = null;
+    if (pointersRef.current.size === 0) {
+      const ps = panStateRef.current;
+      panStateRef.current = null;
+      setIsPanning(false);
+      if (ps && !ps.moved && !arrange && !e.target.closest("button")) {
+        const el = viewportRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const wx = (e.clientX - rect.left - view.x) / view.scale;
+        const wy = (e.clientY - rect.top - view.y) / view.scale;
+        setMe({
+          x: clamp((wx / worldW) * 100, 8, 92),
+          y: clamp((wy / worldH) * 100, 12, 92),
+        });
+      }
+    }
+  }
+
+  function onWheel(e) {
+    if (!pannable) return;
+    e.preventDefault();
+    const el = viewportRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const factor = e.deltaY < 0 ? 1.12 : 0.9;
+    const nextScale = clamp(view.scale * factor, minScale, maxScale, view.scale);
+    const wx = (e.clientX - rect.left - view.x) / view.scale;
+    const wy = (e.clientY - rect.top - view.y) / view.scale;
+    const nx = e.clientX - rect.left - wx * nextScale;
+    const ny = e.clientY - rect.top - wy * nextScale;
+    setView(clampView(nx, ny, nextScale));
+  }
+
+  function moveInside(e) {
     if (arrange || e.target.closest("button")) return;
     const r = e.currentTarget.getBoundingClientRect();
     setMe({
@@ -379,10 +483,36 @@ export function Town({ ctx }) {
     />
   );
 
+  const myNameNode = showNames ? (
+    <span className="headName">{s.human.name || "小镇居民"}</span>
+  ) : null;
+  const botNameNode = showNames ? (
+    <span
+      className="headName botHeadName"
+      onClick={(e) => {
+        e.stopPropagation();
+        setPanel("assistant");
+      }}
+    >
+      {a.name || "小伙伴"}
+    </span>
+  ) : null;
+
   return (
-    <main className="townFull">
+    <main className={"townFull" + (street ? " isStreet" : "")}>
+      {/* 模糊同色系防穿帮背景层 */}
+      {pannable && (
+        <div
+          className="mapBlurBackdrop"
+          style={{
+            backgroundImage: `url(${street ? streetMapImg : grassBgImg})`,
+          }}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Full-screen Map Layer */}
-      {yardMode ? (
+      {pannable ? (
         <div
           ref={viewportRef}
           className={"mapViewport" + (isPanning ? " panning" : "")}
@@ -390,99 +520,122 @@ export function Town({ ctx }) {
           onPointerMove={onMapMove}
           onPointerUp={onMapUp}
           onPointerCancel={onMapUp}
+          onWheel={onWheel}
         >
           <div
-            className={"mapCanvas" + (arrange && snap ? " grid" : "")}
+            className={
+              "mapCanvas" +
+              (street ? " streetCanvas" : "") +
+              (arrange && snap ? " grid" : "")
+            }
             style={{
-              width: WORLD_W,
-              height: WORLD_H,
-              backgroundImage: `url(${grassBgImg})`,
-              transform: `translate3d(${pan.x}px, ${pan.y}px, 0)`,
+              width: worldW,
+              height: worldH,
+              backgroundImage: `url(${street ? streetMapImg : grassBgImg})`,
+              backgroundSize: street ? "100% 100%" : "441px 784px",
+              transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
+              transformOrigin: "0 0",
             }}
           >
-            {/* Single cottage slot for this cottage ID (movable during arrange) */}
-            {arrange && ownOutside ? (
-              <Drag
-                pos={activeHousePos}
-                move={moveHouse}
-                click={() => tell("按住小屋即可拖动位置")}
-                label="拖动小屋位置"
-                kind="houseDrag"
-              >
-                {houseContent}
-              </Drag>
-            ) : (
-              <button
-                type="button"
-                className="cottageBtn"
-                style={{
-                  left: activeHousePos.x + "%",
-                  top: activeHousePos.y + "%",
-                }}
-                aria-label={visiting ? "查看小屋" : "进入小屋"}
-                onClick={() => {
-                  if (didPanRef.current) {
-                    didPanRef.current = false;
-                    return;
-                  }
-                  if (arrange) return;
-                  if (visiting) speak("主人没开进屋权限哦，去逛逛 TA 的街区吧");
-                  else setArea("inside");
-                }}
-              >
-                {houseContent}
-              </button>
+            {yardMode && (
+              <>
+                {/* Single cottage slot for this cottage ID (movable during arrange) */}
+                {arrange && ownOutside ? (
+                  <Drag
+                    pos={activeHousePos}
+                    move={moveHouse}
+                    click={() => tell("按住小屋即可拖动位置")}
+                    label="拖动小屋位置"
+                    kind="houseDrag"
+                  >
+                    {houseContent}
+                  </Drag>
+                ) : (
+                  <button
+                    type="button"
+                    className="cottageBtn"
+                    style={{
+                      left: activeHousePos.x + "%",
+                      top: activeHousePos.y + "%",
+                    }}
+                    aria-label={visiting ? "查看小屋" : "进入小屋"}
+                    onClick={() => {
+                      if (didPanRef.current) {
+                        didPanRef.current = false;
+                        return;
+                      }
+                      if (arrange) return;
+                      if (visiting) speak("主人没开进屋权限哦，去逛逛 TA 的街区吧");
+                      else setArea("inside");
+                    }}
+                  >
+                    {houseContent}
+                  </button>
+                )}
+
+                {/* Yard furniture */}
+                {furniture.map(({ id, x, y }) =>
+                  arrange && ownOutside ? (
+                    <Drag
+                      key={id}
+                      pos={{ x, y }}
+                      move={(pos) => place(id, pos)}
+                      click={() => tell("拖动调整位置，想收起请点下方物品")}
+                      label={"拖动" + id}
+                      kind="object yardItem"
+                    >
+                      <Item id={id} />
+                    </Drag>
+                  ) : (
+                    <button
+                      key={id}
+                      className="decoration yardItem"
+                      style={{ left: x + "%", top: y + "%" }}
+                      aria-label={id}
+                      onClick={() => {
+                        if (didPanRef.current) {
+                          didPanRef.current = false;
+                          return;
+                        }
+                        tell(GOODS.find((g) => g.id === id)?.name || "摆件");
+                      }}
+                    >
+                      <Item id={id} />
+                    </button>
+                  ),
+                )}
+              </>
             )}
 
-            {/* 小机决定放置的小日记本（不可由人类布置/拖动） */}
-            {!arrange && ownOutside && (
-              <button
-                type="button"
-                className="decoration yardItem diaryItem"
-                style={{ left: BOT_DIARY_POS.x + "%", top: BOT_DIARY_POS.y + "%" }}
-                aria-label="小日记本"
-                onClick={() => {
-                  if (didPanRef.current) {
-                    didPanRef.current = false;
-                    return;
-                  }
-                  book();
-                }}
-              >
-                <Item id="diary" />
-              </button>
-            )}
-
-            {/* Yard furniture */}
-            {furniture.map(({ id, x, y }) =>
-              arrange && ownOutside ? (
-                <Drag
-                  key={id}
-                  pos={{ x, y }}
-                  move={(pos) => place(id, pos)}
-                  click={() => tell("拖动调整位置，想收起请点下方物品")}
-                  label={"拖动" + id}
-                  kind="object yardItem"
-                >
-                  <Item id={id} />
-                </Drag>
-              ) : (
-                <button
-                  key={id}
-                  className="decoration yardItem"
-                  style={{ left: x + "%", top: y + "%" }}
-                  aria-label={id}
-                  onClick={() => {
-                    if (didPanRef.current) {
-                      didPanRef.current = false;
-                      return;
-                    }
-                    tell(GOODS.find((g) => g.id === id)?.name || "摆件");
-                  }}
-                >
-                  <Item id={id} />
-                </button>
-              ),
+            {street && (
+              <>
+                <div className="streetOwnerBadgeInline">
+                  {visiting
+                    ? `${currentVisit.streetName || currentVisit.name}的街区 · ${currentVisit.id}`
+                    : "我的街区"}
+                </div>
+                {STREET_SPOTS.map((spot) => (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    className="streetHotspot"
+                    style={{ left: spot.x + "%", top: spot.y + "%" }}
+                    aria-label={spot.name}
+                    onClick={() => {
+                      if (didPanRef.current) {
+                        didPanRef.current = false;
+                        return;
+                      }
+                      if (visiting) {
+                        tell(`正在逛邻居的「${spot.name}」（后期开放等级解锁）`);
+                        return;
+                      }
+                      if (spot.panel) setPanel(spot.panel);
+                      else tell(`${spot.name} · 装修筹备中`);
+                    }}
+                  />
+                ))}
+              </>
             )}
 
             {/* Avatars */}
@@ -493,13 +646,9 @@ export function Town({ ctx }) {
                   move={setMe}
                   click={() => setPage("dress")}
                   label="给自己换装"
-                  kind="person yardPerson"
+                  kind={"person " + (street ? "streetPerson" : "yardPerson")}
+                  header={myNameNode}
                 >
-                  {showNames && (
-                    <span className="headName">
-                      {s.human.name || "小镇居民"}
-                    </span>
-                  )}
                   <Avatar look={s.human.look} />
                 </Drag>
                 {!visiting && (
@@ -508,19 +657,9 @@ export function Town({ ctx }) {
                     move={setBot}
                     click={poke}
                     label={"戳戳" + (a.name || "小伙伴")}
-                    kind="person yardPerson"
+                    kind={"person " + (street ? "streetPerson" : "yardPerson")}
+                    header={botNameNode}
                   >
-                    {showNames && (
-                      <span
-                        className="headName botHeadName"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPanel("assistant");
-                        }}
-                      >
-                        {a.name || "小伙伴"}
-                      </span>
-                    )}
                     <Avatar look={a.look} />
                   </Drag>
                 )}
@@ -536,31 +675,9 @@ export function Town({ ctx }) {
       ) : (
         <div
           className={"fullScene" + (arrange && snap ? " grid" : "")}
-          onClick={moveInsideOrStreet}
+          onClick={moveInside}
         >
-          <Landscape area={street ? "street" : "inside"} />
-          {street && (
-            <div className="streetOwnerBadge">
-              {visiting
-                ? `${currentVisit.streetName || currentVisit.name}的街区 · ${currentVisit.id}`
-                : "我的街区"}
-            </div>
-          )}
-          {street &&
-            Object.entries(shops).map(([id, name]) => (
-              <button
-                className={"shopLabel " + id}
-                key={id}
-                onClick={() => {
-                  if (visiting)
-                    tell("正在逛邻居的街区（后期开放店铺等级解锁）");
-                  else setPanel(id);
-                }}
-              >
-                {name}
-                <I n="next" size={14} />
-              </button>
-            ))}
+          <Landscape area="inside" />
           {inside && !arrange && (
             <button
               className="privateDoor"
@@ -572,6 +689,18 @@ export function Town({ ctx }) {
               }}
             >
               {s.doorLocked ? "🔒 小机房间" : "小机房间"}
+            </button>
+          )}
+          {/* 小日记本固定放在屋内，由小机决定位置，不能扔在室外 */}
+          {inside && !arrange && (
+            <button
+              type="button"
+              className="decoration diaryItem"
+              style={{ left: BOT_DIARY_POS.x + "%", top: BOT_DIARY_POS.y + "%" }}
+              aria-label="小日记本"
+              onClick={book}
+            >
+              <Item id="diary" />
             </button>
           )}
           {furniture.map(({ id, x, y }) =>
@@ -608,12 +737,8 @@ export function Town({ ctx }) {
                 click={() => setPage("dress")}
                 label="给自己换装"
                 kind="person"
+                header={myNameNode}
               >
-                {showNames && (
-                  <span className="headName">
-                    {s.human.name || "小镇居民"}
-                  </span>
-                )}
                 <Avatar look={s.human.look} />
               </Drag>
               <Drag
@@ -622,18 +747,8 @@ export function Town({ ctx }) {
                 click={poke}
                 label={"戳戳" + (a.name || "小伙伴")}
                 kind="person"
+                header={botNameNode}
               >
-                {showNames && (
-                  <span
-                    className="headName botHeadName"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPanel("assistant");
-                    }}
-                  >
-                    {a.name || "小伙伴"}
-                  </span>
-                )}
                 <Avatar look={a.look} />
               </Drag>
               {speech && (
@@ -695,13 +810,8 @@ export function Town({ ctx }) {
         </div>
       )}
 
-      {/* Bottom-Left HUD: Transparent Cottage ID (no box) + 前往街区 + 串门 */}
+      {/* Bottom-Left HUD: 前往街区 + 串门 ABOVE, Transparent Cottage ID BELOW */}
       <div className="hudBottomLeftCol">
-        {yardMode && (
-          <div className="cottageIdPlain">
-            {visiting ? `串门 · ${activeCottageId}` : activeCottageId}
-          </div>
-        )}
         <div className="hudBottomLeft">
           {street ? (
             <button
@@ -731,6 +841,11 @@ export function Town({ ctx }) {
             <span>串门</span>
           </button>
         </div>
+        {yardMode && (
+          <div className="cottageIdPlain">
+            {visiting ? `串门 · ${activeCottageId}` : activeCottageId}
+          </div>
+        )}
       </div>
 
       {/* Bottom-Right HUD: 我的 / 换装 / 布置 / 小手机 (top to bottom) */}
@@ -810,7 +925,8 @@ export function Town({ ctx }) {
                 </button>
               ),
             )}
-            <button onClick={() => setPanel("home")}>
+            <button onClick={() => setPanel("home")}
+            >
               <I n="plus" />
               添置家具
             </button>
