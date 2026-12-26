@@ -1,0 +1,564 @@
+import React, { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { I, Logo } from "./art/Art.jsx";
+import { Studio, Avatar } from "./Avatar.jsx";
+import { Town, Shop, Ledger, Visit } from "./features/Town.jsx";
+import {
+  Onboard,
+  Api,
+  Saves,
+  AiDress,
+  Companion,
+  MemoryFields,
+  MemoryImport,
+} from "./features/Forms.jsx";
+import {
+  fresh,
+  freshLook,
+  importSave,
+  exportSave,
+  KEY,
+  THEMES,
+  work,
+  complete,
+} from "./state.js";
+import "./style.css";
+const titles = {
+  save: "小镇存档",
+  settings: "小镇设置",
+  dress: "换装工作台",
+  assistant: "小机的手机",
+  cafe: "打工咖啡馆",
+  wear: "衣饰铺",
+  home: "家具小店",
+  visit: "串门",
+  diary: "小日记本",
+  rooms: "门与日记本",
+  memoryImport: "导入旧记忆",
+};
+function Dialog({ title, close, children, toast }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <section>
+        <div className="dialogTitle">
+          <h2>{title}</h2>
+          <button className="round" aria-label="关闭" onClick={close}>
+            <I n="close" />
+          </button>
+        </div>
+        {children}
+        {toast && (
+          <div className="dialogToast" role="status">
+            {toast}
+          </div>
+        )}
+      </section>
+    </dialog>
+  );
+}
+function Dress({ ctx }) {
+  const { s, a, patch, editA } = ctx;
+  const [target, T] = useState("me");
+  const look = target === "me" ? s.human.look : a.look;
+  const change = (look) =>
+    target === "me" ? patch({ human: { ...s.human, look } }) : editA({ look });
+  return (
+    <div className="stack">
+      <div className="seg">
+        <button className={target === "me" ? "on" : ""} onClick={() => T("me")}>
+          自己
+        </button>
+        <button
+          className={target === "bot" ? "on" : ""}
+          onClick={() => T("bot")}
+        >
+          {a.name || "小机"}
+        </button>
+      </div>
+      <Studio
+        key={target}
+        look={look}
+        onChange={change}
+        extra={target === "bot" ? <AiDress ctx={ctx} /> : null}
+      />
+    </div>
+  );
+}
+
+function Rooms({ ctx }) {
+  const { s, patch } = ctx;
+  return (
+    <div className="stack">
+      <label className="tick">
+        <input
+          type="checkbox"
+          checked={s.doorLocked}
+          onChange={(e) => patch({ doorLocked: e.target.checked })}
+        />
+        小机房间上锁
+      </label>
+      <label>
+        日记本四位数字密码
+        <input
+          inputMode="numeric"
+          autoComplete="off"
+          type="password"
+          value={s.diaryPin}
+          maxLength={4}
+          placeholder="留空不设密码"
+          onChange={(e) =>
+            patch({ diaryPin: e.target.value.replace(/\D/g, "") })
+          }
+          onBlur={(e) => {
+            if (e.target.value.length !== 4) patch({ diaryPin: "" });
+          }}
+        />
+      </label>
+      <p className="note">
+        这是本机玩法开关，不是加密。密码会随本机存档保存，请别用常用密码。
+      </p>
+    </div>
+  );
+}
+function Diary({ ctx }) {
+  const { s, tell, setPanel } = ctx;
+  const [pin, P] = useState(""),
+    [opened, O] = useState(!s.diaryPin);
+  return (
+    <div className="stack">
+      {opened ? (
+        <>
+          <p>夹着一张还没写完的纸条</p>
+          <blockquote>
+            今天终于把门牌挂上了。回来时，看见窗户里亮着灯。
+          </blockquote>
+          <small>本地互动样稿 · 还未接入自动生成</small>
+          <button
+            onClick={() => {
+              setPanel(null);
+              tell("小机把脸埋进围巾里了");
+            }}
+          >
+            合上本子
+          </button>
+        </>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pin === s.diaryPin) O(true);
+            else tell("数字对不上");
+          }}
+        >
+          <label>
+            输入四位密码
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength="4"
+              value={pin}
+              onChange={(e) => P(e.target.value)}
+            />
+          </label>
+          <button type="submit">翻开日记本</button>
+        </form>
+      )}
+    </div>
+  );
+}
+function Settings({ ctx }) {
+  const { s, patch, setPanel } = ctx;
+  return (
+    <div className="stack">
+      <div className="row spread">
+        <b>小镇配色</b>
+        <small>不改小人的颜色</small>
+      </div>
+      <div className="themes">
+        {Object.entries(THEMES).map(([k, n]) => (
+          <button
+            key={k}
+            className={s.theme === k ? "on" : ""}
+            onClick={() => patch({ theme: k })}
+          >
+            <i className={"swatch " + k} />
+            {n}
+          </button>
+        ))}
+      </div>
+      <button onClick={() => setPanel("rooms")}>门与日记本</button>
+      <button onClick={() => setPanel("save")}>导出或恢复存档</button>
+      <small>Hearthglow · {`com.hearthglow.town`} · 网页原型</small>
+    </div>
+  );
+}
+function Assistant({ ctx }) {
+  const { s, a, setPanel } = ctx;
+  return (
+    <div className="stack">
+      <div className="assistantCard">
+        <Avatar look={a.look} />
+        <div>
+          <span className="eyebrow">小机视角 · {a.id} 号</span>
+          <h3>{a.name}</h3>
+          <small>
+            今日行程：{s.autoWork ? "照看街角咖啡馆" : "在镇里散步"}
+          </small>
+        </div>
+      </div>
+      <Ledger s={s} />
+      <button onClick={() => setPanel("rooms")}>门与日记本</button>
+    </div>
+  );
+}
+const tabNames = {
+  talk: "聊天",
+  persona: "小机",
+  library: "资料",
+  api: "接口",
+};
+function Chat({ ctx }) {
+  const { s, a, patch, editA, setPage, secret, tell, setPanel } = ctx;
+  const [tab, T] = useState("talk"),
+    [text, X] = useState(""),
+    [waiting, W] = useState(false);
+  const end = useRef(null);
+  useEffect(
+    () => end.current?.scrollIntoView({ block: "nearest" }),
+    [a.messages, waiting],
+  );
+  function slot() {
+    if (s.assistants.length >= 8) return tell("原型最多 8 个小机");
+    let i = 2;
+    while (s.assistants.some((a) => a.id === String(i).padStart(2, "0"))) i++;
+    const id = String(i).padStart(2, "0");
+    patch({
+      active: id,
+      assistants: [
+        ...s.assistants,
+        {
+          id,
+          name: "新邻居",
+          prompt: "",
+          look: freshLook("male"),
+          messages: [],
+        },
+      ],
+    });
+    T("persona");
+  }
+  async function send(e) {
+    e.preventDefault();
+    const message = text.trim();
+    if (!message || waiting) return;
+    if (!s.api.url || !s.api.model || !secret.trim()) {
+      tell("离线模式：先到「接口」填聊天模型和 Key");
+      T("api");
+      return;
+    }
+    const outgoing = { role: "user", content: message };
+    W(true);
+    try {
+      const system = [
+        a.prompt,
+        s.memory.persona,
+        s.memory.memory,
+        s.memory.summary,
+        s.worldbook,
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 24000);
+      const content = await complete(s.api, secret, [
+        ...(system ? [{ role: "system", content: system }] : []),
+        ...a.messages.slice(-30),
+        outgoing,
+      ]);
+      editA({
+        messages: [
+          ...a.messages,
+          outgoing,
+          { role: "assistant", content: content.slice(0, 12000) },
+        ].slice(-200),
+      });
+      X("");
+    } catch (e) {
+      tell(e.message);
+    } finally {
+      W(false);
+    }
+  }
+  return (
+    <main className="chat">
+      <header>
+        <button
+          className="round"
+          aria-label="返回小镇"
+          onClick={() => setPage("town")}
+        >
+          <I n="back" />
+        </button>
+        <Logo />
+        <button className="quiet" onClick={() => setPanel("save")}>
+          <I n="save" />
+          存档
+        </button>
+      </header>
+      <div className="card chatHeading">
+        <Avatar look={a.look} />
+        <div>
+          <div className="eyebrow">人类视角 · 小手机</div>
+          <label className="sr" htmlFor="active">
+            当前小机
+          </label>
+          <select
+            id="active"
+            disabled={waiting}
+            value={s.active}
+            onChange={(e) => {
+              patch({ active: e.target.value });
+              X("");
+            }}
+          >
+            {s.assistants.map((x) => (
+              <option value={x.id} key={x.id}>
+                {x.id} · {x.name || "未命名"}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          className="round"
+          disabled={waiting}
+          onClick={slot}
+          aria-label="添加小机"
+        >
+          <I n="plus" />
+        </button>
+      </div>
+      <div className="partTabs chatTabs">
+        {Object.entries(tabNames).map(([k, n]) => (
+          <button
+            className={tab === k ? "on" : ""}
+            key={k}
+            onClick={() => T(k)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      {tab === "talk" ? (
+        <>
+          <div className="messages card" aria-live="polite">
+            {!a.messages.length && <small>写下搬来小镇后的第一句话</small>}
+            {a.messages.map((m, i) => (
+              <div className={"message " + m.role} key={i}>
+                {m.content}
+              </div>
+            ))}
+            {waiting && <small>对方正在写字…</small>}
+            <div ref={end} />
+          </div>
+          <form className="compose row" onSubmit={send}>
+            <textarea
+              aria-label="聊天消息"
+              placeholder="写一条消息"
+              rows={2}
+              maxLength={4000}
+              value={text}
+              disabled={waiting}
+              onChange={(e) => X(e.target.value)}
+            />
+            <button className="primary" disabled={!text.trim() || waiting}>
+              发送
+              <I n="next" />
+            </button>
+          </form>
+          <small>
+            发送时会将人设、记忆、世界书和最近聊天交给你配置的服务商
+          </small>
+        </>
+      ) : (
+        <div className="card stack">
+          {tab === "api" ? (
+            <Api ctx={ctx} />
+          ) : tab === "persona" ? (
+            <Companion ctx={ctx} />
+          ) : (
+            <>
+              <button onClick={() => setPanel("memoryImport")}>
+                导入旧记忆
+              </button>
+              <MemoryFields
+                value={s.memory}
+                onChange={(memory) => patch({ memory })}
+              />
+              <label>
+                世界书
+                <textarea
+                  rows={5}
+                  value={s.worldbook}
+                  maxLength={50000}
+                  onChange={(e) => patch({ worldbook: e.target.value })}
+                />
+              </label>
+              <label>
+                正则规则 · 先保存，执行功能待接入
+                <textarea
+                  rows={3}
+                  value={s.regex}
+                  maxLength={50000}
+                  onChange={(e) => patch({ regex: e.target.value })}
+                />
+              </label>
+            </>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}
+function read() {
+  try {
+    const value = localStorage.getItem(KEY);
+    return value ? importSave(JSON.parse(value)) : fresh();
+  } catch {
+    return fresh();
+  }
+}
+function App() {
+  const [s, setS] = useState(read),
+    [secret, setSecret] = useState(""),
+    [panel, setPanel] = useState(null),
+    [page, setPage] = useState("town"),
+    [area, setArea] = useState("outside"),
+    [toast, setToast] = useState(""),
+    [storageError, E] = useState(false),
+    [preview, setPreview] = useState(null);
+  const timer = useRef();
+  const a = s.assistants.find((x) => x.id === s.active) || s.assistants[0];
+  const patch = (o) => setS((v) => ({ ...v, ...o }));
+  const editA = (o) =>
+    setS((v) => ({
+      ...v,
+      assistants: v.assistants.map((x) => (x.id === a.id ? { ...x, ...o } : x)),
+    }));
+  const tell = (message) => {
+    clearTimeout(timer.current);
+    setToast(message);
+    timer.current = setTimeout(() => setToast(""), 3400);
+  };
+  function restore(value) {
+    setS(value);
+    setSecret("");
+    setPage("town");
+    setArea("outside");
+    setPanel(null);
+    tell("已恢复小镇存档");
+  }
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, exportSave(s));
+      E(false);
+    } catch {
+      E(true);
+    }
+  }, [s]);
+  useEffect(() => {
+    if (!s.done || !s.autoWork) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") setS((o) => work(o));
+    }, 30000);
+    return () => clearInterval(t);
+  }, [s.autoWork, s.done]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page, s.done]);
+  const ctx = {
+    s,
+    a,
+    patch,
+    setS,
+    editA,
+    secret,
+    setSecret,
+    panel,
+    setPanel,
+    tell,
+    restore,
+    area,
+    setArea,
+    setPage,
+  };
+  const panes = {
+    settings: <Settings ctx={ctx} />,
+    save: <Saves ctx={ctx} />,
+    dress: <Dress ctx={ctx} />,
+    assistant: <Assistant ctx={ctx} />,
+    cafe: <Shop ctx={ctx} shop="cafe" />,
+    wear: <Shop ctx={ctx} shop="wear" />,
+    home: <Shop ctx={ctx} shop="home" />,
+    visit: <Visit ctx={ctx} />,
+    rooms: <Rooms ctx={ctx} />,
+    diary: <Diary ctx={ctx} />,
+    memoryImport: (
+      <MemoryImport
+        ctx={ctx}
+        preview={preview}
+        setPreview={setPreview}
+        after={() => setPanel(null)}
+      />
+    ),
+  };
+  return (
+    <div className={"app " + s.theme}>
+      {storageError && (
+        <div className="warning storage">本机保存失败，请去存档页手动导出</div>
+      )}
+      {!s.done ? (
+        <Onboard ctx={ctx} />
+      ) : page === "chat" ? (
+        <Chat ctx={ctx} />
+      ) : (
+        <Town ctx={ctx} />
+      )}{" "}
+      {panel && (
+        <Dialog
+          key={panel}
+          toast={toast}
+          title={titles[panel]}
+          close={() => {
+            setPanel(null);
+            setPreview(null);
+          }}
+        >
+          {panes[panel]}
+        </Dialog>
+      )}
+      {toast && !panel && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

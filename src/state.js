@@ -1,0 +1,339 @@
+export const KEY = "hearthglow.town.v1";
+export const THEMES = {
+  honey: "蜂蜜奶油",
+  rose: "蔷薇古董茶",
+  moss: "雨后苔绿",
+};
+export const PARTS = {
+  hair: "发型",
+  clothes: "衣服",
+  shoes: "鞋子",
+  eyes: "眼睛",
+  accessory: "饰品",
+};
+export const LIB = {
+  female: { hair: ["素体", "奶油长发"], clothes: [], shoes: [], eyes: [], accessory: [] },
+  male: { hair: ["素体", "奶油长发"], clothes: [], shoes: [], eyes: [], accessory: [] },
+};
+export const GOODS = [
+  { id: "bow", name: "莓果发夹", emoji: "🎀", shop: "wear", price: 50 },
+  { id: "coat", name: "奶油开衫", emoji: "🧥", shop: "wear", price: 120 },
+  { id: "plant", name: "窗台绿植", emoji: "🪴", shop: "home", price: 60 },
+  { id: "lamp", name: "蘑菇夜灯", emoji: "🍄", shop: "home", price: 90 },
+  { id: "sofa", name: "云朵沙发", emoji: "🛋️", shop: "home", price: 150 },
+];
+export const JOBS = [
+  "把今天的第一杯拿铁做成了小熊",
+  "替店主写了门口的今日菜单",
+  "给靠窗那桌端了两盘曲奇",
+  "整理好一排还温着的杯子",
+];
+export const VISIT = {
+  GLOW27: {
+    name: "栗子的小院",
+    furniture: [
+      { id: "plant", x: 21, y: 74 },
+      { id: "lamp", x: 76, y: 69 },
+    ],
+  },
+};
+export const FIELDS = {
+  persona: "人设卡",
+  memory: "长期记忆",
+  summary: "聊天摘要",
+};
+export const COOLDOWN = 30000;
+export const freshLook = (library = "female") => ({
+  library,
+  parts: Object.fromEntries(
+    Object.keys(PARTS).map((k, i) => [
+      k,
+      {
+        id: 0,
+        color: ["#655157", "#c78a9f", "#8d6265", "#4d373d", "#efb0be"][i],
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotate: 0,
+      },
+    ]),
+  ),
+});
+export function fresh() {
+  return {
+    version: 1,
+    step: 0,
+    done: false,
+    human: { name: "", id: "000000", avatar: "", look: freshLook() },
+    assistants: [
+      { id: "01", name: "", prompt: "", look: freshLook("male"), messages: [] },
+    ],
+    active: "01",
+    api: { url: "", model: "" },
+    memory: { persona: "", memory: "", summary: "" },
+    worldbook: "",
+    regex: "",
+    theme: "honey",
+    coins: 200,
+    owned: [],
+    layout: { inside: {}, outside: {} },
+    ledger: [],
+    lastJob: 0,
+    doorLocked: false,
+    diaryEnabled: false,
+    diaryPin: "",
+  };
+}
+const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+export const clamp = (v, min, max, fallback = min) =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.max(min, Math.min(max, v))
+    : fallback;
+const str = (v, max = 50000) => (typeof v === "string" ? v.slice(0, max) : "");
+export const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+export function safeLook(raw, lib = "female") {
+  const library = Object.hasOwn(LIB, raw?.library) ? raw.library : lib;
+  const base = freshLook(library);
+  for (const [k, b] of Object.entries(base.parts)) {
+    const x = obj(raw?.parts?.[k]);
+    base.parts[k] = {
+      id: Math.trunc(clamp(x.id, 0, Math.max(0, LIB[library][k].length - 1))),
+      color: isHex(x.color) ? x.color : b.color,
+      x: clamp(x.x, -24, 24, 0),
+      y: clamp(x.y, -24, 24, 0),
+      scale: clamp(x.scale, 0.55, 1.5, 1),
+      rotate: clamp(x.rotate, -45, 45, 0),
+    };
+  }
+  return base;
+}
+export function importSave(raw) {
+  if (
+    !raw ||
+    raw.version !== 1 ||
+    !Array.isArray(raw.assistants) ||
+    !raw.assistants.length ||
+    !raw.human
+  )
+    throw new Error("这不是 Hearthglow v1 存档");
+  const s = fresh(),
+    seen = new Set();
+  s.assistants = raw.assistants.slice(0, 8).map((a, i) => {
+    a = obj(a);
+    let id = str(a.id, 12) || String(i + 1).padStart(2, "0");
+    if (seen.has(id)) id = `slot-${i + 1}`;
+    while (seen.has(id)) id += "x";
+    seen.add(id);
+    return {
+      id,
+      name: str(a.name, 32),
+      prompt: str(a.prompt),
+      look: safeLook(a.look, "male"),
+      messages: (Array.isArray(a.messages) ? a.messages : [])
+        .filter(
+          (m) =>
+            m &&
+            ["user", "assistant"].includes(m.role) &&
+            typeof m.content === "string",
+        )
+        .slice(-200)
+        .map((m) => ({ role: m.role, content: str(m.content, 12000) })),
+    };
+  });
+  const rawAvatar =
+    typeof raw.human.avatar === "string" &&
+    raw.human.avatar.startsWith("data:image/") &&
+    raw.human.avatar.length < 300000
+      ? raw.human.avatar
+      : "";
+  const rawId =
+    typeof raw.human.id === "string" && /^\d{1,6}$/.test(raw.human.id)
+      ? raw.human.id.padStart(6, "0")
+      : "000000";
+  s.human = {
+    name: str(raw.human.name, 32),
+    id: rawId,
+    avatar: rawAvatar,
+    look: safeLook(raw.human.look),
+  };
+  s.active = seen.has(raw.active) ? raw.active : s.assistants[0].id;
+  s.step = Math.trunc(clamp(raw.step, 0, 4));
+  s.done = raw.done === true;
+  s.api = { url: str(raw.api?.url, 1024), model: str(raw.api?.model, 150) };
+  for (const k of Object.keys(FIELDS)) s.memory[k] = str(raw.memory?.[k]);
+  s.worldbook = str(raw.worldbook);
+  s.regex = str(raw.regex);
+  s.theme = Object.hasOwn(THEMES, raw.theme) ? raw.theme : "honey";
+  s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 200));
+  s.owned = GOODS.filter(
+    (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),
+  ).map((g) => g.id);
+  for (const area of ["inside", "outside"])
+    for (const id of ["diary", ...s.owned]) {
+      const p = obj(raw.layout?.[area]?.[id]);
+      if (typeof p.x === "number" && typeof p.y === "number")
+        s.layout[area][id] = {
+          x: clamp(p.x, 5, 95, 50),
+          y: clamp(p.y, 12, 90, 60),
+        };
+    }
+  s.ledger = (Array.isArray(raw.ledger) ? raw.ledger : [])
+    .filter(
+      (x) =>
+        x &&
+        typeof x.text === "string" &&
+        Number.isFinite(x.delta) &&
+        Number.isFinite(x.time),
+    )
+    .slice(0, 40)
+    .map((x) => ({
+      text: str(x.text, 150),
+      delta: clamp(x.delta, -10000, 10000),
+      time: x.time,
+    }));
+  s.autoWork = raw.autoWork === true;
+  s.lastJob = clamp(raw.lastJob, 0, Date.now());
+  s.doorLocked = raw.doorLocked === true;
+  s.diaryEnabled = raw.diaryEnabled === true;
+  s.diaryPin = /^\d{4}$/.test(raw.diaryPin) ? raw.diaryPin : "";
+  return s;
+}
+export function exportSave(s) {
+  const { api, ...rest } = s;
+  return JSON.stringify(
+    { ...rest, api: { url: api.url, model: api.model } },
+    null,
+    2,
+  );
+}
+export const jobReady = (s, time = Date.now()) =>
+  !s.lastJob || time - s.lastJob >= COOLDOWN;
+export function work(s, time = Date.now(), number = Math.random()) {
+  if (!jobReady(s, time)) return s;
+  const text =
+    JOBS[Math.min(JOBS.length - 1, Math.floor(number * JOBS.length))];
+  return {
+    ...s,
+    lastJob: time,
+    coins: s.coins + 30,
+    ledger: [{ text, delta: 30, time }, ...s.ledger].slice(0, 40),
+  };
+}
+export function buy(s, id, time = Date.now()) {
+  const g = GOODS.find((o) => o.id === id);
+  if (!g || s.owned.includes(id) || s.coins < g.price) return s;
+  return {
+    ...s,
+    coins: s.coins - g.price,
+    owned: [...s.owned, id],
+    ledger: [
+      { text: `购入${g.name}`, delta: -g.price, time },
+      ...s.ledger,
+    ].slice(0, 40),
+  };
+}
+const aliases = {
+  persona:
+    /^(人设(?:卡|定)?|角色卡|角色设定|人物设定|系统提示词|persona|personas|character|characters|charactercard|systemprompt|assistantprompt)$/,
+  memory: /^(长期记忆|记忆(?:库|条目)?|memory|memories|longtermmemory)$/,
+  summary:
+    /^(聊天摘要|对话摘要|会话摘要|摘要|summary|summaries|chatsummary|conversationsummary)$/,
+};
+const category = (k) =>
+  Object.keys(aliases).find((t) =>
+    aliases[t].test(k.toLowerCase().replace(/[\s_：:-]/g, "")),
+  );
+const asText = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+export function splitMemory(text, filename = "") {
+  const result = { persona: "", memory: "", summary: "" };
+  const add = (k, t) => {
+    if (t != null && asText(t).trim())
+      result[k] = [result[k], asText(t).trim()]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 50000);
+  };
+  if (/\.json$/i.test(filename) || /^\s*[[{]/.test(text)) {
+    try {
+      const visit = (v, level = 0) => {
+        if (!v || typeof v !== "object" || level > 5) return;
+        for (const [k, val] of Object.entries(v).slice(0, 300)) {
+          const t = category(k);
+          if (t) add(t, val);
+          else visit(val, level + 1);
+        }
+      };
+      visit(JSON.parse(text));
+    } catch {
+      if (/\.json$/i.test(filename)) throw new Error("JSON 格式有误");
+    }
+    if (Object.values(result).some(Boolean))
+      return { result, recognized: true };
+    if (!/\.json$/i.test(filename)) add("summary", text);
+    return { result, recognized: false };
+  }
+  let heading = null,
+    buffer = [],
+    recognized = false;
+  for (const line of text.split(/\r?\n/)) {
+    const label = line.replace(/^\s{0,3}#{1,6}\s+/, "").trim();
+    const hit = category(label);
+    if (hit) {
+      add(heading || "summary", buffer.join("\n"));
+      heading = hit;
+      buffer = [];
+      recognized = true;
+    } else buffer.push(line);
+  }
+  add(heading || "summary", buffer.join("\n"));
+  return { result, recognized };
+}
+export function chatEndpoint(input) {
+  const url = new URL(input.trim());
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw new Error(
+      "请输入 HTTPS API 地址（本机允许 HTTP），不要在地址里放密钥或参数",
+    );
+  const path = url.pathname.replace(/\/+$/, "");
+  url.pathname = path.endsWith("/chat/completions")
+    ? path
+    : path === ""
+      ? "/v1/chat/completions"
+      : `${path}/chat/completions`;
+  return url.toString();
+}
+export async function complete(api, key, messages) {
+  if (!key.trim() || !api.model.trim())
+    throw new Error("请先在设置里填模型和本次会话的 Key");
+  let res;
+  try {
+    res = await fetch(chatEndpoint(api.url), {
+      method: "POST",
+      redirect: "error",
+      credentials: "omit",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${key.trim()}`,
+      },
+      body: JSON.stringify({ model: api.model, messages }),
+      signal: AbortSignal.timeout(45000),
+    });
+  } catch (e) {
+    if (e instanceof TypeError && /URL/i.test(e.message))
+      throw new Error("API 地址无效");
+    if (e.message.startsWith("请输入")) throw e;
+    throw new Error("连接失败：检查地址、网络和 API 的跨域设置");
+  }
+  if (!res.ok) throw new Error(`API 返回 HTTP ${res.status}`);
+  const content = (await res.json()).choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim())
+    throw new Error("API 没有返回文字");
+  return content;
+}
