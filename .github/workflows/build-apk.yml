@@ -51,6 +51,21 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 scripts/gen_icons.py
 
+      - name: Generate fixed signing keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore android/hearthglow.jks \
+            -alias hearthglow \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "hearthglow-key-2026" \
+            -keypass "hearthglow-key-2026" \
+            -dname "CN=Hearthglow, OU=Town, O=Hearthglow, L=JCity, ST=Zhejiang, C=CN"
+          # 配置 gradle 使用该 keystore 进行 release / debug 签名
+          sed -i '/signingConfigs {/a \        fixedRelease {\n            storeFile file("hearthglow.jks")\n            storePassword "hearthglow-key-2026"\n            keyAlias "hearthglow"\n            keyPassword "hearthglow-key-2026"\n        }' android/app/build.gradle
+          sed -i 's/signingConfig signingConfigs.debug/signingConfig signingConfigs.fixedRelease/' android/app/build.gradle
+
       - name: Build Debug APK
         working-directory: android
         run: |
