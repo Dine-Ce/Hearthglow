@@ -139,10 +139,12 @@ export function fresh() {
     worldbook: "",
     regex: "",
     theme: "honey",
-    coins: 200,
+    coins: 50,
     owned: [],
     houseStyle: "house_1",
     unlockedHouses: ["house_1"],
+    housePos: { x: 50, y: 44 },
+    showNames: true,
     layout: { inside: {}, outside: {} },
     ledger: [],
     lastJob: 0,
@@ -237,7 +239,7 @@ export function importSave(raw) {
   s.worldbook = str(raw.worldbook);
   s.regex = str(raw.regex);
   s.theme = Object.hasOwn(THEMES, raw.theme) ? raw.theme : "honey";
-  s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 200));
+  s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 50));
   s.owned = GOODS.filter(
     (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),
   ).map((g) => g.id);
@@ -247,6 +249,12 @@ export function importSave(raw) {
     ? [...new Set(raw.unlockedHouses.filter((id) => validHouseIds.includes(id)))]
     : [s.houseStyle];
   if (!s.unlockedHouses.includes(s.houseStyle)) s.unlockedHouses.push(s.houseStyle);
+  const hp = obj(raw.housePos);
+  s.housePos = {
+    x: clamp(hp.x, 15, 85, 50),
+    y: clamp(hp.y, 18, 82, 44),
+  };
+  s.showNames = raw.showNames !== false;
   for (const area of ["inside", "outside"])
     for (const id of ["diary", ...s.owned]) {
       const p = obj(raw.layout?.[area]?.[id]);

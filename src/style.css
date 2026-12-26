@@ -2025,41 +2025,32 @@ main.townFull {
   will-change: transform;
 }
 .mapCanvas.grid {
-  background-blend-mode: soft-light;
+  background-image:
+    linear-gradient(90deg, rgba(255,255,255,0.45) 1px, transparent 1px),
+    linear-gradient(rgba(255,255,255,0.45) 1px, transparent 1px);
+  background-size: 5% 5%;
   box-shadow: inset 0 0 0 2px #9e88c244;
 }
-.cottageAnchor {
+.cottageBtn,
+.draggable.houseDrag {
   position: absolute;
-  left: 50%;
-  top: 44%;
   transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  z-index: 2;
-}
-.cottageBadge {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #fffdf8e8;
-  border: 1.5px solid #dfd3bd;
-  color: #6b5847;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  box-shadow: 0 2px 8px #6b584718;
-}
-.cottageBtn {
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
-  width: min(74vw, 310px);
+  width: 280px;
   cursor: pointer;
+  z-index: 2;
+  touch-action: none;
+}
+.draggable.houseDrag {
+  outline: 2px dashed rgba(158, 136, 194, 0.85);
+  outline-offset: 6px;
+  border-radius: 18px;
 }
 .cottageBtn:active {
-  transform: scale(0.98);
+  transform: translate(-50%, -50%) scale(0.98);
 }
 .cottageImg {
   display: block;
@@ -2067,6 +2058,86 @@ main.townFull {
   height: auto;
   pointer-events: none;
   filter: drop-shadow(0 8px 16px #5a6d3c28);
+}
+/* 院子大地图里的小人和摆件尺寸（避免 1080px 宽的画布导致过大） */
+.mapCanvas .draggable,
+.mapCanvas .decoration {
+  position: absolute;
+}
+.mapCanvas .draggable.person.yardPerson {
+  width: 96px;
+  z-index: 4;
+}
+.mapCanvas .draggable.object.yardItem,
+.mapCanvas .decoration.yardItem {
+  width: 66px;
+  z-index: 3;
+}
+.mapCanvas .decoration.diaryItem {
+  width: 48px;
+  z-index: 3;
+}
+/* 透明无框头顶小人名字 */
+.headName {
+  display: block;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #4f4138;
+  background: none;
+  border: 0;
+  padding: 0;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.92), 0 0 6px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+.headName.botHeadName {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* 全屏换装页 */
+main.onboarding.fullStage.dressFull {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+.dressFullTop {
+  position: fixed;
+  top: max(42px, calc(env(safe-area-inset-top) + 10px));
+  left: 14px;
+  right: 14px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dressTargetSeg {
+  background: #fffdf8e8;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #dfd5ec;
+  box-shadow: 0 3px 10px #58466e1a;
+  min-width: 164px;
+}
+/* 金币获取说明 */
+.coinGuideList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.coinGuideItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
 }
 .fullScene {
   position: relative;
@@ -2117,11 +2188,28 @@ main.townFull {
   align-items: center;
   gap: 8px;
 }
-.hudBottomLeft {
+.hudBottomLeftCol {
   position: fixed;
   bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
   left: 14px;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cottageIdPlain {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #4f4138;
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.92), 0 0 6px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+.hudBottomLeft {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2202,13 +2290,14 @@ main.townFull {
 .arrangeTray {
   position: fixed;
   left: 14px;
-  right: 72px;
-  bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+  right: 76px;
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
   z-index: 25;
   background: #fffdfaf2;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1.5px solid #ded4e9;
+  padding: 12px 14px;
 }
 main.chat {
   padding-top: max(46px, calc(env(safe-area-inset-top) + 12px));

@@ -13,18 +13,23 @@ import {
 } from "../src/state.js";
 test("工作冷却限制和购买防连点", () => {
   let s = work(fresh(), 50000, 0);
-  assert.equal(s.coins, 230);
+  assert.equal(s.coins, 80);
   assert.equal(work(s, 50000 + COOLDOWN - 1), s);
   s = work(s, 50000 + COOLDOWN);
-  assert.equal(s.coins, 260);
-  s = buy(s, "sofa");
   assert.equal(s.coins, 110);
+  s = work(s, 50000 + COOLDOWN * 2);
+  assert.equal(s.coins, 140);
+  s = work(s, 50000 + COOLDOWN * 3);
+  assert.equal(s.coins, 170);
+  s = buy(s, "sofa");
+  assert.equal(s.coins, 20);
   assert.equal(buy(s, "sofa"), s);
   assert.equal(buy(s, "coat"), s);
   assert.equal(buy(s, "missing"), s);
 });
 test("外观尺寸、摆件、聊天和工作状态能往返；不包含 key", () => {
-  let s = buy(fresh(), "plant");
+  let s = work(fresh(), 50000, 0);
+  s = buy(s, "plant");
   s.api.key = "not-for-disk";
   s.autoWork = true;
   s.human.look.parts.hair.rotate = 27;

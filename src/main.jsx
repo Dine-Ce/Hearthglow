@@ -28,7 +28,8 @@ import "./style.css";
 const titles = {
   save: "小镇存档",
   settings: "小镇设置",
-  dress: "换装工作台",
+  me: "我的",
+  coins: "金币获取方式",
   assistant: "小机的手机",
   cafe: "打工咖啡馆",
   wear: "衣饰铺",
@@ -76,30 +77,82 @@ function Dialog({ title, close, children, toast }) {
   );
 }
 function Dress({ ctx }) {
-  const { s, a, patch, editA } = ctx;
+  const { s, a, patch, editA, setPage } = ctx;
   const [target, T] = useState("me");
   const look = target === "me" ? s.human.look : a.look;
   const change = (look) =>
     target === "me" ? patch({ human: { ...s.human, look } }) : editA({ look });
   return (
-    <div className="stack">
-      <div className="seg">
-        <button className={target === "me" ? "on" : ""} onClick={() => T("me")}>
-          自己
-        </button>
+    <main className="onboarding fullStage dressFull">
+      <div className="dressFullTop">
         <button
-          className={target === "bot" ? "on" : ""}
-          onClick={() => T("bot")}
+          type="button"
+          className="hudIconBtn"
+          aria-label="返回小镇"
+          onClick={() => setPage("town")}
         >
-          {a.name || "小机"}
+          <I n="back" size={20} />
         </button>
+        <div className="seg dressTargetSeg">
+          <button className={target === "me" ? "on" : ""} onClick={() => T("me")}>
+            自己
+          </button>
+          <button
+            className={target === "bot" ? "on" : ""}
+            onClick={() => T("bot")}
+          >
+            {a.name || "小机"}
+          </button>
+        </div>
+        <span style={{ width: 40 }} aria-hidden="true" />
       </div>
       <Studio
         key={target}
+        fullScreen
         look={look}
         onChange={change}
         extra={target === "bot" ? <AiDress ctx={ctx} /> : null}
       />
+    </main>
+  );
+}
+
+function CoinsGuide({ ctx }) {
+  const { s, setPanel, setArea } = ctx;
+  return (
+    <div className="stack">
+      <div className="row spread">
+        <b>当前金币</b>
+        <span className="coin">
+          <I n="coin" size={16} />
+          {s.coins}
+        </span>
+      </div>
+      <div className="coinGuideList">
+        <div className="coinGuideItem">
+          <b>☕ 让小机打工</b>
+          <small>前往街区的打工咖啡馆，每班 +30 金币</small>
+        </div>
+        <div className="coinGuideItem">
+          <b>🐷 别人家小机的存钱罐</b>
+          <small>去邻居小屋串门时有机会翻到（待开放）</small>
+        </div>
+        <div className="coinGuideItem">
+          <b>🗑️ 街区的垃圾桶里</b>
+          <small>逛街时顺手翻翻说不定能捡到零钱（待开放）</small>
+        </div>
+      </div>
+      <button
+        className="primary"
+        onClick={() => {
+          setPanel(null);
+          setArea("street");
+        }}
+      >
+        去街区看看
+        <I n="next" size={16} />
+      </button>
+      <Ledger s={s} />
     </div>
   );
 }
@@ -207,6 +260,14 @@ function Settings({ ctx }) {
           </button>
         ))}
       </div>
+      <label className="tick">
+        <input
+          type="checkbox"
+          checked={s.showNames !== false}
+          onChange={(e) => patch({ showNames: e.target.checked })}
+        />
+        显示小人名字
+      </label>
       <button onClick={() => setPanel("memoryImport")}>导入记忆</button>
       <button onClick={() => setPanel("rooms")}>门与日记本</button>
       {confirmReset ? (
@@ -547,7 +608,12 @@ function App() {
   const panes = {
     settings: <Settings ctx={ctx} />,
     save: <Saves ctx={ctx} />,
-    dress: <Dress ctx={ctx} />,
+    me: (
+      <div className="stack">
+        <small className="caption">这里先留白，晚点再加</small>
+      </div>
+    ),
+    coins: <CoinsGuide ctx={ctx} />,
     assistant: <Assistant ctx={ctx} />,
     cafe: <Shop ctx={ctx} shop="cafe" />,
     wear: <Shop ctx={ctx} shop="wear" />,
@@ -574,6 +640,8 @@ function App() {
         <Onboard ctx={ctx} />
       ) : page === "chat" ? (
         <Chat ctx={ctx} />
+      ) : page === "dress" ? (
+        <Dress ctx={ctx} />
       ) : (
         <Town ctx={ctx} />
       )}{" "}
