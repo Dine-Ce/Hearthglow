@@ -1,8 +1,39 @@
 import React, { useEffect, useState, useRef } from "react";
-import { I, Logo, Landscape } from "../art/Art.jsx";
+import { I, Landscape } from "../art/Art.jsx";
 import { Avatar } from "../Avatar.jsx";
-import { GOODS, COOLDOWN, clamp, buy, work, VISIT } from "../state.js";
+import {
+  GOODS,
+  HOUSE_STYLES,
+  COOLDOWN,
+  clamp,
+  buy,
+  unlockHouse,
+  work,
+  VISIT,
+} from "../state.js";
+import grassBgImg from "../assets/decor/yard_grass_bg.webp";
+import house1Cut from "../assets/houses/house_1_cut.webp";
+import house2Cut from "../assets/houses/house_2_cut.webp";
+import house3Cut from "../assets/houses/house_3_cut.webp";
+import house1Preview from "../assets/houses/house_1.webp";
+import house2Preview from "../assets/houses/house_2.webp";
+import house3Preview from "../assets/houses/house_3.webp";
+
+const HOUSE_CUTS = {
+  house_1: house1Cut,
+  house_2: house2Cut,
+  house_3: house3Cut,
+};
+const HOUSE_PREVIEWS = {
+  house_1: house1Preview,
+  house_2: house2Preview,
+  house_3: house3Preview,
+};
+
 const shops = { cafe: "打工咖啡馆", wear: "衣饰铺", home: "家具小店" };
+const WORLD_W = 1080;
+const WORLD_H = 1280;
+
 function Item({ id }) {
   return (
     <svg
@@ -60,6 +91,7 @@ function Item({ id }) {
     </svg>
   );
 }
+
 function Drag({ pos, move, click, children, label, kind = "" }) {
   const ref = useRef(null);
   const [held, setHeld] = useState(false);
@@ -85,8 +117,8 @@ function Drag({ pos, move, click, children, label, kind = "" }) {
     if (!t.moved && Math.hypot(dx, dy) < 5) return;
     t.moved = true;
     move({
-      x: clamp(t.pos.x + (dx * 100) / t.rect.width, 11, 89),
-      y: clamp(t.pos.y + (dy * 100) / t.rect.height, 21, 92),
+      x: clamp(t.pos.x + (dx * 100) / t.rect.width, 8, 92),
+      y: clamp(t.pos.y + (dy * 100) / t.rect.height, 12, 92),
     });
   }
   function end(e) {
@@ -113,25 +145,63 @@ function Drag({ pos, move, click, children, label, kind = "" }) {
     </button>
   );
 }
-const locations = {
-  outside: "自家庭院",
-  inside: "屋里",
-  street: "铃兰街",
-  visit: "栗子的小院",
-};
+
 export function Town({ ctx }) {
-  const { s, patch, a, setPanel, tell, area, setArea, setPage, panel } = ctx;
-  const [arrange, setArrange] = useState(false),
-    [snap, setSnap] = useState(true);
-  const [me, setMe] = useState({ x: 37, y: 76 }),
-    [bot, setBot] = useState({ x: 66, y: 75 }),
-    [speech, say] = useState("");
-  const pokes = useRef({}),
-    diary = useRef({}),
-    timer = useRef();
-  const street = area === "street",
-    visiting = area === "visit",
-    own = !street && !visiting;
+  const { s, patch, a, setPanel, tell, area, setArea, setPage, panel, visitingTarget, setVisitingTarget } = ctx;
+  const [arrange, setArrange] = useState(false);
+  const [snap, setSnap] = useState(true);
+  const [me, setMe] = useState({ x: 45, y: 63 });
+  const [bot, setBot] = useState({ x: 56, y: 61 });
+  const [speech, say] = useState("");
+  const pokes = useRef({});
+  const diary = useRef({});
+  const timer = useRef();
+
+  // Pannable map viewport state
+  const viewportRef = useRef(null);
+  const panState = useRef(null);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+
+  const street = area === "street" || area === "visitStreet";
+  const visiting = area === "visit" || area === "visitStreet";
+  const ownOutside = area === "outside";
+  const inside = area === "inside";
+  const yardMode = area === "outside" || area === "visit";
+
+  const currentVisit = visitingTarget || VISIT.sweetie_00000001;
+  const activeCottageId = visiting ? currentVisit.id : (a.cottageId || "sweetie_00000000");
+  const activeHouseStyle = visiting
+    ? (currentVisit.houseStyle || "house_2")
+    : (s.houseStyle || "house_1");
+
+  function clampPan(nx, ny) {
+    const el = viewportRef.current;
+    if (!el) return { x: nx, y: ny };
+    const vw = el.clientWidth;
+    const vh = el.clientHeight;
+    const minX = Math.min(0, vw - WORLD_W);
+    const minY = Math.min(0, vh - WORLD_H);
+    return {
+      x: Math.max(minX, Math.min(0, nx)),
+      y: Math.max(minY, Math.min(0, ny)),
+    };
+  }
+
+  function centerMap() {
+    const el = viewportRef.current;
+    if (!el) return;
+    const cx = (el.clientWidth - WORLD_W) / 2;
+    const cy = (el.clientHeight - WORLD_H) / 2;
+    setPan(clampPan(cx, cy));
+  }
+
+  useEffect(() => {
+    centerMap();
+    window.addEventListener("resize", centerMap);
+    return () => window.removeEventListener("resize", centerMap);
+  }, [area]);
+
   function speak(t) {
     say(t);
     clearTimeout(timer.current);
@@ -140,27 +210,34 @@ export function Town({ ctx }) {
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     setArrange(false);
-    setMe({ x: 37, y: 80 });
-    setBot({ x: 67, y: 76 });
+    if (yardMode) {
+      setMe({ x: 45, y: 63 });
+      setBot({ x: 56, y: 61 });
+    } else {
+      setMe({ x: 37, y: 78 });
+      setBot({ x: 66, y: 74 });
+    }
     say("");
   }, [area]);
   useEffect(() => {
     if (panel || arrange || street || visiting) return;
     let t = setInterval(
-      () => setBot({ x: 15 + Math.random() * 70, y: 62 + Math.random() * 24 }),
+      () =>
+        setBot(yardMode
+          ? { x: 36 + Math.random() * 28, y: 54 + Math.random() * 16 }
+          : { x: 18 + Math.random() * 64, y: 62 + Math.random() * 22 }),
       5600,
     );
     return () => clearInterval(t);
-  }, [area, panel, arrange]);
+  }, [area, panel, arrange, yardMode]);
+
   function poke() {
     let p = pokes.current;
     const now = Date.now();
     p.n = now - p.t < 1800 ? p.n + 1 : 1;
     p.t = now;
     if (p.n >= 3) {
-      speak(
-        /冷|毒舌|傲娇/.test(a.prompt) ? "第三下了。记账。" : "脸都戳红啦！",
-      );
+      speak(/冷|毒舌|傲娇/.test(a.prompt) ? "第三下了。记账。" : "脸都戳红啦！");
       p.n = 0;
     } else speak(p.n === 1 ? "嗯？点我的名字看手机" : "怎么又戳我呀");
   }
@@ -174,9 +251,11 @@ export function Town({ ctx }) {
       setPanel("diary");
     } else speak(p.n === 1 ? "你真的要看吗…" : "我还在呢！");
   }
+
   const furniture = visiting
-    ? VISIT.GLOW27.furniture
+    ? (area === "visit" ? currentVisit.furniture || [] : [])
     : Object.entries(s.layout[area] || {}).map(([id, p]) => ({ id, ...p }));
+
   function place(id, pos) {
     const layout = {
       inside: { ...s.layout.inside },
@@ -190,7 +269,49 @@ export function Town({ ctx }) {
         : pos;
     patch({ layout });
   }
-  function move(e) {
+
+  // Pan handlers for the large yard map
+  function onMapDown(e) {
+    if (!yardMode || !e.isPrimary || e.target.closest("button")) return;
+    panState.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: pan.x,
+      originY: pan.y,
+      moved: false,
+    };
+    setIsPanning(true);
+  }
+  function onMapMove(e) {
+    const ps = panState.current;
+    if (!ps || !e.isPrimary) return;
+    const dx = e.clientX - ps.startX;
+    const dy = e.clientY - ps.startY;
+    if (!ps.moved && Math.hypot(dx, dy) > 6) ps.moved = true;
+    if (ps.moved) {
+      setPan(clampPan(ps.originX + dx, ps.originY + dy));
+    }
+  }
+  function onMapUp(e) {
+    const ps = panState.current;
+    panState.current = null;
+    setIsPanning(false);
+    if (!ps) return;
+    if (!ps.moved && !arrange && !e.target.closest("button")) {
+      // Tap on grass moves human avatar
+      const el = viewportRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const wx = e.clientX - rect.left - pan.x;
+      const wy = e.clientY - rect.top - pan.y;
+      setMe({
+        x: clamp((wx / WORLD_W) * 100, 8, 92),
+        y: clamp((wy / WORLD_H) * 100, 12, 92),
+      });
+    }
+  }
+
+  function moveInsideOrStreet(e) {
     if (arrange || e.target.closest("button")) return;
     const r = e.currentTarget.getBoundingClientRect();
     setMe({
@@ -198,165 +319,341 @@ export function Town({ ctx }) {
       y: clamp((100 * (e.clientY - r.top)) / r.height, 31, 92),
     });
   }
+
   return (
-    <main className="town">
-      <header>
-        <Logo />
-        <div className="row">
-          <span className="coin">
-            <I n="coin" />
-            {s.coins}
-          </span>
-          <button
-            aria-label="小镇设置"
-            className="round"
-            onClick={() => setPanel("settings")}
+    <main className="townFull">
+      {/* Full-screen Map Layer */}
+      {yardMode ? (
+        <div
+          ref={viewportRef}
+          className={"mapViewport" + (isPanning ? " panning" : "")}
+          onPointerDown={onMapDown}
+          onPointerMove={onMapMove}
+          onPointerUp={onMapUp}
+          onPointerCancel={onMapUp}
+        >
+          <div
+            className={"mapCanvas" + (arrange && snap ? " grid" : "")}
+            style={{
+              width: WORLD_W,
+              height: WORLD_H,
+              backgroundImage: `url(${grassBgImg})`,
+              transform: `translate3d(${pan.x}px, ${pan.y}px, 0)`,
+            }}
           >
-            <I n="gear" />
-          </button>
-        </div>
-      </header>
-      <div className="location">
-        <div>
-          <span className="eyebrow">
-            {visiting ? "串门演示 · 只读" : street ? "小镇街区" : "我的家 · 01"}
-          </span>
-          <h1>{locations[area]}</h1>
-        </div>
-        {own ? (
-          <div className="row">
-            <button className="soft" onClick={() => setArrange(!arrange)}>
-              <I n="box" />
-              {arrange ? "完成" : "布置"}
-            </button>
-            <button
-              onClick={() => setArea(area === "outside" ? "inside" : "outside")}
-            >
-              {area === "outside" ? "进屋" : "出门"}
-              <I n="next" size={16} />
-            </button>
+            {/* Single cottage slot for this cottage ID */}
+            <div className="cottageAnchor">
+              <div className="cottageBadge">
+                {visiting ? `串门 · ${activeCottageId}` : activeCottageId}
+              </div>
+              <button
+                type="button"
+                className="cottageBtn"
+                aria-label={visiting ? "查看小屋" : "进入小屋"}
+                onClick={() => {
+                  if (arrange) return;
+                  if (visiting) speak("主人没开进屋权限哦，去逛逛 TA 的街区吧");
+                  else setArea("inside");
+                }}
+              >
+                <img
+                  src={HOUSE_CUTS[activeHouseStyle] || house1Cut}
+                  alt="小屋"
+                  className="cottageImg"
+                  draggable="false"
+                />
+              </button>
+            </div>
+
+            {/* Yard furniture */}
+            {furniture.map(({ id, x, y }) =>
+              arrange && ownOutside ? (
+                <Drag
+                  key={id}
+                  pos={{ x, y }}
+                  move={(pos) => place(id, pos)}
+                  click={() => place(id, null)}
+                  label={"收起" + id}
+                  kind="object"
+                >
+                  <Item id={id} />
+                </Drag>
+              ) : (
+                <button
+                  key={id}
+                  className="decoration"
+                  style={{ left: x + "%", top: y + "%" }}
+                  aria-label={id === "diary" ? "小日记本" : id}
+                  onClick={() =>
+                    id === "diary"
+                      ? book()
+                      : tell(GOODS.find((g) => g.id === id)?.name || "摆件")
+                  }
+                >
+                  <Item id={id} />
+                </button>
+              ),
+            )}
+
+            {/* Avatars */}
+            {!arrange && (
+              <>
+                <Drag
+                  pos={me}
+                  move={setMe}
+                  click={() => setPanel("dress")}
+                  label="给自己换装"
+                  kind="person"
+                >
+                  <Avatar look={s.human.look} />
+                  <em>{s.human.name || "小镇居民"}</em>
+                </Drag>
+                {!visiting && (
+                  <>
+                    <Drag
+                      pos={bot}
+                      move={setBot}
+                      click={poke}
+                      label={"戳戳" + a.name}
+                      kind="person"
+                    >
+                      <Avatar look={a.look} />
+                    </Drag>
+                    <button
+                      className="botTag"
+                      style={{ left: bot.x + "%", top: bot.y + "%" }}
+                      onClick={() => setPanel("assistant")}
+                    >
+                      <I n="phone" size={12} />
+                      {a.name || "小伙伴"}
+                    </button>
+                  </>
+                )}
+                {speech && (
+                  <div className="bubble mapBubble" role="status">
+                    {speech}
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        ) : (
-          <button onClick={() => setArea("outside")}>
-            回家
-            <I n="home" />
-          </button>
-        )}
-      </div>
-      <div
-        className={"scene " + (arrange && snap ? "grid" : "")}
-        onClick={move}
-      >
-        <Landscape area={area} />
-        {street &&
-          Object.entries(shops).map(([id, name]) => (
+        </div>
+      ) : (
+        <div
+          className={"fullScene" + (arrange && snap ? " grid" : "")}
+          onClick={moveInsideOrStreet}
+        >
+          <Landscape area={street ? "street" : "inside"} />
+          {street && (
+            <div className="streetOwnerBadge">
+              {visiting ? `${currentVisit.streetName || currentVisit.name}的街区 · ${currentVisit.id}` : "我的街区"}
+            </div>
+          )}
+          {street &&
+            Object.entries(shops).map(([id, name]) => (
+              <button
+                className={"shopLabel " + id}
+                key={id}
+                onClick={() => {
+                  if (visiting) tell("正在逛邻居的街区（后期开放店铺等级解锁）");
+                  else setPanel(id);
+                }}
+              >
+                {name}
+                <I n="next" size={14} />
+              </button>
+            ))}
+          {inside && !arrange && (
             <button
-              className={"shopLabel " + id}
-              key={id}
-              onClick={() => setPanel(id)}
+              className="privateDoor"
+              onClick={() => {
+                if (s.doorLocked) {
+                  setBot({ x: 78, y: 57 });
+                  speak("这扇门，先别开。");
+                } else speak("小机房间还没布置好");
+              }}
             >
-              {name}
-              <I n="next" size={14} />
+              {s.doorLocked ? "🔒 小机房间" : "小机房间"}
             </button>
-          ))}
-        {area === "inside" && !arrange && (
-          <button
-            className="privateDoor"
-            onClick={() => {
-              if (s.doorLocked) {
-                setBot({ x: 78, y: 57 });
-                speak("这扇门，先别开。");
-              } else speak("小机房间还没布置好");
-            }}
-          >
-            {s.doorLocked ? "🔒 小机房间" : "小机房间"}
-          </button>
-        )}
-        {area === "outside" && !arrange && (
-          <button
-            className="houseDoor"
-            aria-label="打开家门"
-            onClick={() => setArea("inside")}
-          />
-        )}
-        {visiting && (
-          <button
-            className="shopLabel locked"
-            onClick={() => {
-              setBot({ x: 51, y: 60 });
-              speak("这间房没对访客开放哦");
-            }}
-          >
-            访客止步
-          </button>
-        )}
-        {furniture.map(({ id, x, y }) =>
-          arrange ? (
-            <Drag
-              key={id}
-              pos={{ x, y }}
-              move={(pos) => place(id, pos)}
-              click={() => place(id, null)}
-              label={"收起" + id}
-              kind="object"
+          )}
+          {furniture.map(({ id, x, y }) =>
+            arrange ? (
+              <Drag
+                key={id}
+                pos={{ x, y }}
+                move={(pos) => place(id, pos)}
+                click={() => place(id, null)}
+                label={"收起" + id}
+                kind="object"
+              >
+                <Item id={id} />
+              </Drag>
+            ) : (
+              <button
+                key={id}
+                className="decoration"
+                style={{ left: x + "%", top: y + "%" }}
+                aria-label={id === "diary" ? "小日记本" : id}
+                onClick={() =>
+                  id === "diary"
+                    ? book()
+                    : tell(GOODS.find((g) => g.id === id)?.name || "摆件")
+                }
+              >
+                <Item id={id} />
+              </button>
+            ),
+          )}
+          {!arrange && (
+            <>
+              <Drag
+                pos={me}
+                move={setMe}
+                click={() => setPanel("dress")}
+                label="给自己换装"
+                kind="person"
+              >
+                <Avatar look={s.human.look} />
+                <em>{s.human.name || "小镇居民"}</em>
+              </Drag>
+              <Drag
+                pos={bot}
+                move={setBot}
+                click={poke}
+                label={"戳戳" + a.name}
+                kind="person"
+              >
+                <Avatar look={a.look} />
+              </Drag>
+              <button
+                className="botTag"
+                style={{ left: bot.x + "%", top: bot.y + "%" }}
+                onClick={() => setPanel("assistant")}
+              >
+                <I n="phone" size={12} />
+                {a.name || "小伙伴"}
+              </button>
+              {speech && (
+                <div className="bubble" role="status">
+                  {speech}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Top-Right HUD: Coins (left) + Settings (right) */}
+      <div className="hudTopRight">
+        <div className="hudCoinPill" aria-label={`金币 ${s.coins}`}>
+          <I n="coin" size={16} />
+          <span>{s.coins}</span>
+        </div>
+        <button
+          type="button"
+          className="hudIconBtn"
+          aria-label="小镇设置"
+          onClick={() => setPanel("settings")}
+        >
+          <I n="gear" size={20} />
+        </button>
+      </div>
+
+      {/* Top-Left HUD: only show Exit/Home button when inside or visiting */}
+      {(inside || visiting) && (
+        <div className="hudTopLeft">
+          {inside ? (
+            <button
+              type="button"
+              className="hudPillBtn"
+              onClick={() => setArea("outside")}
             >
-              <Item id={id} />
-            </Drag>
+              <I n="back" size={16} />
+              <span>出门</span>
+            </button>
           ) : (
             <button
-              key={id}
-              className="decoration"
-              style={{ left: x + "%", top: y + "%" }}
-              aria-label={id === "diary" ? "小日记本" : id}
-              onClick={() =>
-                id === "diary"
-                  ? book()
-                  : tell(GOODS.find((g) => g.id === id)?.name || "摆件")
-              }
+              type="button"
+              className="hudPillBtn"
+              onClick={() => {
+                setVisitingTarget?.(null);
+                setArea("outside");
+              }}
             >
-              <Item id={id} />
+              <I n="home" size={16} />
+              <span>回家</span>
             </button>
-          ),
+          )}
+        </div>
+      )}
+
+      {/* Bottom-Left HUD: 前往街区 + 串门 */}
+      <div className="hudBottomLeft">
+        {street ? (
+          <button
+            type="button"
+            className="hudPillBtn"
+            onClick={() => setArea(visiting ? "visit" : "outside")}
+          >
+            <I n="home" size={17} />
+            <span>{visiting ? "回 TA 小院" : "回小屋"}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="hudPillBtn"
+            onClick={() => setArea(visiting ? "visitStreet" : "street")}
+          >
+            <I n="street" size={17} />
+            <span>{visiting ? "TA 的街区" : "前往街区"}</span>
+          </button>
         )}
-        {!arrange && (
-          <>
-            <Drag
-              pos={me}
-              move={setMe}
-              click={() => setPanel("dress")}
-              label="给自己换装"
-              kind="person"
-            >
-              <Avatar look={s.human.look} />
-              <em>{s.human.name}</em>
-            </Drag>
-            <Drag
-              pos={bot}
-              move={setBot}
-              click={poke}
-              label={"戳戳" + a.name}
-              kind="person"
-            >
-              <Avatar look={a.look} />
-            </Drag>
-            <button
-              className="botTag"
-              style={{ left: bot.x + "%", top: bot.y + "%" }}
-              onClick={() => setPanel("assistant")}
-            >
-              <I n="phone" size={12} />
-              {a.name}
-            </button>
-            {speech && (
-              <div className="bubble" role="status">
-                {speech}
-              </div>
-            )}
-          </>
-        )}
+        <button
+          type="button"
+          className="hudPillBtn"
+          onClick={() => setPanel("visit")}
+        >
+          <I n="pin" size={17} />
+          <span>串门</span>
+        </button>
       </div>
-      {arrange ? (
-        <div className="card stack">
+
+      {/* Bottom-Right HUD: 换装 / 布置 / 小手机 (top to bottom) */}
+      <div className="hudBottomRight">
+        <button
+          type="button"
+          className="hudIconBtn labeled"
+          aria-label="换装"
+          onClick={() => setPanel("dress")}
+        >
+          <I n="dress" size={19} />
+          <span>换装</span>
+        </button>
+        {!street && !visiting && (
+          <button
+            type="button"
+            className={"hudIconBtn labeled" + (arrange ? " on" : "")}
+            aria-label="布置"
+            onClick={() => setArrange(!arrange)}
+          >
+            <I n="box" size={19} />
+            <span>{arrange ? "完成" : "布置"}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="hudIconBtn labeled"
+          aria-label="小手机"
+          onClick={() => setPage("chat")}
+        >
+          <I n="phone" size={19} />
+          <span>小手机</span>
+        </button>
+      </div>
+
+      {/* Arrange Drawer (when active) */}
+      {arrange && (
+        <div className="arrangeTray card stack">
           <div className="row spread">
             <b>我的摆件</b>
             <label className="tick">
@@ -368,23 +665,20 @@ export function Town({ ctx }) {
               网格吸附
             </label>
           </div>
-          <small>点物品放下或收起，按住拖动 · 每件只能摆在一处</small>
           <div className="inventory">
             {[
               { id: "diary", name: "小日记本" },
-              ...GOODS.filter(
-                (g) => s.owned.includes(g.id) && g.shop === "home",
-              ),
+              ...GOODS.filter((g) => s.owned.includes(g.id) && g.shop === "home"),
             ].map(({ id, name }) => (
               <button
                 key={id}
-                className={s.layout[area][id] ? "on" : ""}
+                className={s.layout[area]?.[id] ? "on" : ""}
                 onClick={() =>
                   place(
                     id,
-                    s.layout[area][id]
+                    s.layout[area]?.[id]
                       ? null
-                      : { x: 25 + Math.random() * 50, y: 64 },
+                      : { x: 40 + Math.random() * 20, y: 66 },
                   )
                 }
               >
@@ -398,51 +692,11 @@ export function Town({ ctx }) {
             </button>
           </div>
         </div>
-      ) : (
-        <>
-          <p className="caption">
-            {street
-              ? "点招牌进店 · 打工和消费都记在小机账本里"
-              : "点地面走动，按住小人拎起来 · 点小机名牌看手机"}
-          </p>
-          <div className="quick">
-            <button onClick={() => setPanel("dress")}>
-              <I n="dress" />
-              换装
-            </button>
-            <button onClick={() => setPanel("assistant")}>
-              <I n="phone" />
-              {a.name}的手机
-            </button>
-          </div>
-        </>
       )}
-      <nav>
-        {[
-          ["home", "我的家", () => setArea("outside")],
-          ["street", "街区", () => setArea("street")],
-          ["phone", "小手机", () => setPage("chat")],
-          ["pin", "串门", () => setPanel("visit")],
-        ].map(([id, n, act]) => (
-          <button
-            key={id}
-            className={
-              (id === "home" && own) ||
-              (id === "street" && street) ||
-              (id === "pin" && visiting)
-                ? "on"
-                : ""
-            }
-            onClick={act}
-          >
-            <I n={id} size={22} />
-            {n}
-          </button>
-        ))}
-      </nav>
     </main>
   );
 }
+
 export function Shop({ ctx, shop }) {
   const { s, setS, tell, patch } = ctx;
   const [now, tick] = useState(Date.now());
@@ -451,6 +705,7 @@ export function Shop({ ctx, shop }) {
     return () => clearInterval(t);
   }, []);
   const left = Math.max(0, Math.ceil((COOLDOWN + s.lastJob - now) / 1000));
+  const unlockedHouses = Array.isArray(s.unlockedHouses) ? s.unlockedHouses : [s.houseStyle || "house_1"];
   return (
     <div className="stack">
       <span className="coin">
@@ -483,6 +738,47 @@ export function Shop({ ctx, shop }) {
         </>
       ) : (
         <>
+          {shop === "home" && (
+            <div className="stack" style={{ marginBottom: 8 }}>
+              <b>小屋外观</b>
+              {HOUSE_STYLES.map((h) => {
+                const unlocked = unlockedHouses.includes(h.id);
+                const using = s.houseStyle === h.id;
+                return (
+                  <div className="good" key={h.id}>
+                    <img
+                      src={HOUSE_PREVIEWS[h.id]}
+                      alt={h.name}
+                      className="shopHouseThumb"
+                      draggable="false"
+                    />
+                    <b>{h.name}</b>
+                    <button
+                      disabled={using || (!unlocked && s.coins < h.price)}
+                      onClick={() => {
+                        setS((old) => unlockHouse(old, h.id));
+                        tell(unlocked ? `已切换为${h.name}` : `已解锁并切换为${h.name}`);
+                      }}
+                    >
+                      {using ? (
+                        "使用中"
+                      ) : unlocked ? (
+                        "切换"
+                      ) : s.coins < h.price ? (
+                        `还差 ${h.price - s.coins}`
+                      ) : (
+                        <>
+                          <I n="coin" />
+                          {h.price}
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+              <b style={{ marginTop: 6 }}>家具摆件</b>
+            </div>
+          )}
           {GOODS.filter((g) => g.shop === shop).map((g) => (
             <div className="good" key={g.id}>
               <Item id={g.id} />
@@ -517,6 +813,7 @@ export function Shop({ ctx, shop }) {
     </div>
   );
 }
+
 export function Ledger({ s }) {
   return (
     <div className="ledger">
@@ -543,26 +840,46 @@ export function Ledger({ s }) {
     </div>
   );
 }
+
 export function Visit({ ctx }) {
-  const [code, setCode] = useState("GLOW27");
-  const { setPanel, setArea, tell } = ctx;
+  const [code, setCode] = useState("sweetie_00000001");
+  const { setPanel, setArea, tell, setVisitingTarget } = ctx;
   return (
     <div className="stack">
-      <p>本地演示 · 还没连接其他设备</p>
+      <p>输入玩家的小屋编号前往拜访；从对方家里前往街区会进入 TA 的街区</p>
       <label>
-        邻居的门牌码
+        小屋 ID
         <input
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          placeholder="sweetie_00000001"
+          onChange={(e) => setCode(e.target.value.trim())}
         />
       </label>
-      <small>试试 GLOW27 · 栗子的小院</small>
+      <small>示例编号：sweetie_00000001（栗子的小院）</small>
       <button
         className="primary"
         onClick={() => {
-          if (!Object.hasOwn(VISIT, code.trim())) return tell("未找到演示门牌");
-          setPanel(null);
-          setArea("visit");
+          const key = code.trim();
+          const preset = VISIT[key] || VISIT[key.toUpperCase()];
+          if (preset) {
+            setVisitingTarget?.(preset);
+            setPanel(null);
+            setArea("visit");
+            return;
+          }
+          if (/^sweetie_\d{8}$/.test(key)) {
+            setVisitingTarget?.({
+              id: key,
+              name: `邻居 ${key.slice(-4)}`,
+              houseStyle: "house_3",
+              streetName: `${key.slice(-4)} 的街区`,
+              furniture: [{ id: "plant", x: 30, y: 70 }],
+            });
+            setPanel(null);
+            setArea("visit");
+            return;
+          }
+          tell("请输入 sweetie_ 开头的 8 位小屋编号");
         }}
       >
         去串门

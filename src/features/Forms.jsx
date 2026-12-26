@@ -5,6 +5,7 @@ import { I, Logo } from "../art/Art.jsx";
 import {
   FIELDS,
   LIB,
+  HOUSE_STYLES,
   splitMemory,
   mergeMemory,
   safeLook,
@@ -393,6 +394,14 @@ export function Saves({ ctx }) {
     </div>
   );
 }
+import house1Img from "../assets/houses/house_1.webp";
+import house2Img from "../assets/houses/house_2.webp";
+import house3Img from "../assets/houses/house_3.webp";
+const HOUSE_PREVIEWS = {
+  house_1: house1Img,
+  house_2: house2Img,
+  house_3: house3Img,
+};
 const steps = [
   "写下名字",
   "捏一个自己",
@@ -400,12 +409,14 @@ const steps = [
   "带上旧记忆",
   "接你的小机回家",
   "小机的模样",
+  "选择初始小屋",
 ];
 export function Onboard({ ctx }) {
   const { s, patch, a, editA, setPanel, tell, setSecret } = ctx;
   const [preview, setPreview] = useState(null);
   const [trans, setTrans] = useState("");
   const [cardFlying, setCardFlying] = useState(false);
+  const [pickedHouse, setPickedHouse] = useState(s.houseStyle || "house_1");
   const step = s.step;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -445,8 +456,13 @@ export function Onboard({ ctx }) {
     if (step === 0 && !s.human.name.trim())
       patch({ human: { ...s.human, name: "小镇居民" } });
     if (step === 4 && !a.name.trim()) editA({ name: "小伙伴" });
-    if (step === 5) patch({ done: true });
-    else goStep(step + 1, "forward");
+    if (step === 6) {
+      patch({
+        houseStyle: pickedHouse,
+        unlockedHouses: [pickedHouse],
+        done: true,
+      });
+    } else goStep(step + 1, "forward");
   }
   if (step === 0 || step === 1) {
     return (
@@ -520,6 +536,28 @@ export function Onboard({ ctx }) {
           <p className="caption">手动搭配或让小机自己挑 · 入住后还能改</p>
         </div>
       )}
+      {step === 6 && (
+        <section className="housePickWrap">
+          <p className="housePickHint">选一栋作为你的初始小屋，剩下两栋入住后可用金币解锁</p>
+          <div className="housePickGrid">
+            {HOUSE_STYLES.map((h) => {
+              const on = pickedHouse === h.id;
+              return (
+                <button
+                  type="button"
+                  key={h.id}
+                  className={"housePickCard" + (on ? " on" : "")}
+                  onClick={() => setPickedHouse(h.id)}
+                >
+                  <img src={HOUSE_PREVIEWS[h.id]} alt={h.name} draggable="false" />
+                  <span>{h.name}</span>
+                  {on && <i className="housePickDot" aria-hidden="true">✓</i>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <footer className="onFoot setupFoot">
         <button
           className="pinkGhost"
@@ -537,7 +575,7 @@ export function Onboard({ ctx }) {
           </button>
         )}
         <button className="pinkPrimary grow" onClick={() => advance()}>
-          {step === 5 ? "搬进小镇" : "下一步"}
+          {step === 6 ? "搬进小镇" : "下一步"}
           <I n="next" />
         </button>
       </footer>

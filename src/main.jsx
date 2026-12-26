@@ -485,7 +485,8 @@ function App() {
     [area, setArea] = useState("outside"),
     [toast, setToast] = useState(""),
     [storageError, E] = useState(false),
-    [preview, setPreview] = useState(null);
+    [preview, setPreview] = useState(null),
+    [visitingTarget, setVisitingTarget] = useState(null);
   const timer = useRef();
   const a = s.assistants.find((x) => x.id === s.active) || s.assistants[0];
   const patch = (o) => setS((v) => ({ ...v, ...o }));
@@ -540,6 +541,8 @@ function App() {
     area,
     setArea,
     setPage,
+    visitingTarget,
+    setVisitingTarget,
   };
   const panes = {
     settings: <Settings ctx={ctx} />,

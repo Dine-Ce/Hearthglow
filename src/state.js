@@ -28,12 +28,30 @@ export const JOBS = [
   "给靠窗那桌端了两盘曲奇",
   "整理好一排还温着的杯子",
 ];
+export const HOUSE_STYLES = [
+  { id: "house_1", name: "奶油斜顶洋房", price: 200 },
+  { id: "house_2", name: "和风瓦顶小屋", price: 200 },
+  { id: "house_3", name: "原木露台别墅", price: 200 },
+];
 export const VISIT = {
-  GLOW27: {
+  sweetie_00000001: {
+    id: "sweetie_00000001",
     name: "栗子的小院",
+    houseStyle: "house_2",
+    streetName: "栗子的街区",
     furniture: [
-      { id: "plant", x: 21, y: 74 },
-      { id: "lamp", x: 76, y: 69 },
+      { id: "plant", x: 28, y: 72 },
+      { id: "lamp", x: 70, y: 68 },
+    ],
+  },
+  GLOW27: {
+    id: "sweetie_00000001",
+    name: "栗子的小院",
+    houseStyle: "house_2",
+    streetName: "栗子的街区",
+    furniture: [
+      { id: "plant", x: 28, y: 72 },
+      { id: "lamp", x: 70, y: 68 },
     ],
   },
 };
@@ -123,6 +141,8 @@ export function fresh() {
     theme: "honey",
     coins: 200,
     owned: [],
+    houseStyle: "house_1",
+    unlockedHouses: ["house_1"],
     layout: { inside: {}, outside: {} },
     ledger: [],
     lastJob: 0,
@@ -210,7 +230,7 @@ export function importSave(raw) {
     look: safeLook(raw.human.look),
   };
   s.active = seen.has(raw.active) ? raw.active : s.assistants[0].id;
-  s.step = Math.trunc(clamp(raw.step, 0, 4));
+  s.step = Math.trunc(clamp(raw.step, 0, 6));
   s.done = raw.done === true;
   s.api = { url: str(raw.api?.url, 1024), model: str(raw.api?.model, 150) };
   for (const k of Object.keys(FIELDS)) s.memory[k] = str(raw.memory?.[k]);
@@ -221,6 +241,12 @@ export function importSave(raw) {
   s.owned = GOODS.filter(
     (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),
   ).map((g) => g.id);
+  const validHouseIds = HOUSE_STYLES.map((h) => h.id);
+  s.houseStyle = validHouseIds.includes(raw.houseStyle) ? raw.houseStyle : "house_1";
+  s.unlockedHouses = Array.isArray(raw.unlockedHouses)
+    ? [...new Set(raw.unlockedHouses.filter((id) => validHouseIds.includes(id)))]
+    : [s.houseStyle];
+  if (!s.unlockedHouses.includes(s.houseStyle)) s.unlockedHouses.push(s.houseStyle);
   for (const area of ["inside", "outside"])
     for (const id of ["diary", ...s.owned]) {
       const p = obj(raw.layout?.[area]?.[id]);
@@ -281,6 +307,23 @@ export function buy(s, id, time = Date.now()) {
     owned: [...s.owned, id],
     ledger: [
       { text: `购入${g.name}`, delta: -g.price, time },
+      ...s.ledger,
+    ].slice(0, 40),
+  };
+}
+export function unlockHouse(s, houseId, time = Date.now()) {
+  const h = HOUSE_STYLES.find((o) => o.id === houseId);
+  if (!h) return s;
+  const unlocked = Array.isArray(s.unlockedHouses) ? s.unlockedHouses : [s.houseStyle || "house_1"];
+  if (unlocked.includes(houseId)) return { ...s, houseStyle: houseId };
+  if (s.coins < h.price) return s;
+  return {
+    ...s,
+    coins: s.coins - h.price,
+    houseStyle: houseId,
+    unlockedHouses: [...unlocked, houseId],
+    ledger: [
+      { text: `解锁小屋 · ${h.name}`, delta: -h.price, time },
       ...s.ledger,
     ].slice(0, 40),
   };

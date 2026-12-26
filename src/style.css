@@ -1918,3 +1918,298 @@ label.idNameBox > input,
     min-height: 86px;
   }
 }
+
+/* ===== 初始小屋选择 + 全屏可拖动大地图 + 简约悬浮侧边图标 ===== */
+.housePickWrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.housePickHint {
+  margin: 0;
+  font-size: 13px;
+  color: #7c6f91;
+  text-align: center;
+}
+.housePickGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 400px) {
+  .housePickGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.housePickCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fdfcff;
+  border: 2px solid #dfd6ec;
+  color: #5b4e6e;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px #b6a6cc22;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.housePickCard img {
+  width: 100%;
+  aspect-ratio: 1312 / 1199;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.housePickCard.on {
+  border-color: #9e88c2;
+  background: #f5effb;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px #9e88c233;
+}
+.housePickDot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #9e88c2;
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  display: grid;
+  place-items: center;
+}
+.shopHouseThumb {
+  width: 48px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex: none;
+}
+
+.app:has(main.townFull) {
+  padding: 0;
+  margin: 0;
+  max-width: 100%;
+  background: #dce6be;
+}
+main.townFull {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  background: #dce6be;
+}
+.mapViewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.mapViewport.panning {
+  cursor: grabbing;
+}
+.mapCanvas {
+  position: relative;
+  background-repeat: repeat;
+  background-size: 441px 784px;
+  will-change: transform;
+}
+.mapCanvas.grid {
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 2px #9e88c244;
+}
+.cottageAnchor {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+.cottageBadge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fffdf8e8;
+  border: 1.5px solid #dfd3bd;
+  color: #6b5847;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 8px #6b584718;
+}
+.cottageBtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  width: min(74vw, 310px);
+  cursor: pointer;
+}
+.cottageBtn:active {
+  transform: scale(0.98);
+}
+.cottageImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 16px #5a6d3c28);
+}
+.fullScene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.fullScene .land {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.streetOwnerBadge {
+  position: fixed;
+  top: max(46px, calc(env(safe-area-inset-top) + 14px));
+  left: 14px;
+  z-index: 15;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fffdf8e6;
+  border: 1.5px solid #dfd3bd;
+  color: #6b5847;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mapBubble {
+  left: 50%;
+  top: 66%;
+  transform: translateX(-50%);
+}
+
+/* Safe-area respecting minimal HUD buttons */
+.hudTopRight {
+  position: fixed;
+  top: max(46px, calc(env(safe-area-inset-top) + 14px));
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hudTopLeft {
+  position: fixed;
+  top: max(46px, calc(env(safe-area-inset-top) + 14px));
+  left: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hudBottomLeft {
+  position: fixed;
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+  left: 14px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hudBottomRight {
+  position: fixed;
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+  right: 14px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.hudCoinPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fffdf6e8;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #e6d5b2;
+  color: #7c5f32;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 3px 10px #5e4b301a;
+}
+.hudIconBtn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 14px;
+  background: #fffdf8ea;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #ded4e9;
+  color: #65537c;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px #58466e1f;
+}
+.hudIconBtn.labeled {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.hudIconBtn.on {
+  background: #9e88c2;
+  border-color: #8b74b1;
+  color: #fff;
+}
+.hudPillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 14px;
+  background: #fffdf8ea;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #ded4e9;
+  color: #65537c;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px #58466e1f;
+}
+.arrangeTray {
+  position: fixed;
+  left: 14px;
+  right: 72px;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+  z-index: 25;
+  background: #fffdfaf2;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1.5px solid #ded4e9;
+}
+main.chat {
+  padding-top: max(46px, calc(env(safe-area-inset-top) + 12px));
+}
