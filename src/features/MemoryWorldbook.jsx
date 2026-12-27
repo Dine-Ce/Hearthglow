@@ -7,6 +7,7 @@ const DEFAULT_GROUPS = ["全部", "情感羁绊", "身体喜好", "重要承诺"
 export function MemoryWorldbookModule({ ctx }) {
   const { s, a, patch, tell } = ctx;
   const [subTab, setSubTab] = useState("memory"); // memory | worldbook
+  const [activeMemBotId, setActiveMemBotId] = useState(a.id);
   const [search, setSearch] = useState("");
   const [activeGroup, setActiveGroup] = useState("全部");
   
@@ -28,7 +29,11 @@ export function MemoryWorldbookModule({ ctx }) {
   const [showAddEntry, setShowAddEntry] = useState(false);
 
   const memoryEnabled = s.memoryEnabled !== false;
-  const memories = s.memories || [];
+  const allMemories = s.memories || [];
+  const activeMemBot = (s.assistants || []).find((b) => b.id === activeMemBotId) || a;
+  const memories = allMemories.filter((m) =>
+    m.botId ? m.botId === activeMemBot.id : activeMemBot.id === a.id
+  );
   const worldBooks = s.worldBooks || [];
   const currentBook = worldBooks.find((b) => b.id === activeBookId) || worldBooks[0] || null;
 
@@ -54,7 +59,7 @@ export function MemoryWorldbookModule({ ctx }) {
     const tag = memTag.trim() || "情感羁绊";
     if (editingMemId) {
       patch({
-        memories: memories.map((m) =>
+        memories: allMemories.map((m) =>
           m.id === editingMemId
             ? { ...m, title, tag, group: tag, content, time: Date.now() }
             : m
@@ -64,14 +69,15 @@ export function MemoryWorldbookModule({ ctx }) {
     } else {
       const newEntry = {
         id: makeId("mem"),
+        botId: activeMemBot.id,
         title,
         tag,
         group: tag,
         content,
         time: Date.now(),
       };
-      patch({ memories: [newEntry, ...memories] });
-      tell?.("已存入一条新的第一视角深情记忆");
+      patch({ memories: [newEntry, ...allMemories] });
+      tell?.(`已存入 ${activeMemBot.name || "小机"} 的记忆库`);
     }
     setEditingMemId(null);
     setMemTitle("");
@@ -86,13 +92,14 @@ export function MemoryWorldbookModule({ ctx }) {
     if (!lines.length) return;
     const added = lines.slice(0, 50).map((l) => ({
       id: makeId("mem"),
+      botId: activeMemBot.id,
       title: l.slice(0, 14),
       tag: "导入记忆",
       group: "其他",
       content: l,
       time: Date.now(),
     }));
-    patch({ memories: [...added, ...memories] });
+    patch({ memories: [...added, ...allMemories] });
     tell?.(`已成功逐条录入 ${added.length} 条记忆`);
   }
 
@@ -184,6 +191,24 @@ export function MemoryWorldbookModule({ ctx }) {
 
       {subTab === "memory" && (
         <>
+          {s.assistants.length > 1 && (
+            <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+              {s.assistants.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={"hgGlassBtn" + (activeMemBot.id === b.id ? " on" : "")}
+                  onClick={() => {
+                    setActiveMemBotId(b.id);
+                    setShowAddMem(false);
+                    setEditingMemId(null);
+                  }}
+                >
+                  {b.name || "未命名小机"} 的记忆库
+                </button>
+              ))}
+            </div>
+          )}
           {/* 开关与说明 */}
           <div className="hgGlassCard hgPrefRow" style={{ justifyContent: "space-between" }}>
             <label className="hgPrefRow" style={{ margin: 0, padding: 0 }}>
@@ -320,7 +345,7 @@ export function MemoryWorldbookModule({ ctx }) {
                         type="button"
                         className="hgMiniDelBtn"
                         onClick={() => {
-                          patch({ memories: memories.filter((x) => x.id !== m.id) });
+                          patch({ memories: allMemories.filter((x) => x.id !== m.id) });
                           tell?.("已将该记忆抹除");
                         }}
                       >

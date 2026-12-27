@@ -600,6 +600,7 @@ export function importSave(raw) {
     .slice(0, 120)
     .map((m) => ({
       id: str(m.id, 40),
+      botId: str(m.botId, 32),
       authorKind: m.authorKind === "bot" ? "bot" : "me",
       authorName: str(m.authorName, 32),
       content: str(m.content, 4000),
@@ -610,6 +611,7 @@ export function importSave(raw) {
     .slice(0, 120)
     .map((d) => ({
       id: str(d.id, 40),
+      botId: str(d.botId, 32),
       authorKind: d.authorKind === "bot" ? "bot" : "me",
       authorName: str(d.authorName, 32),
       title: str(d.title, 80),
@@ -621,6 +623,7 @@ export function importSave(raw) {
     .slice(0, 500)
     .map((m) => ({
       id: str(m.id, 40),
+      botId: str(m.botId, 32),
       title: str(m.title, 80),
       tag: str(m.tag, 20),
       group: str(m.group, 20),

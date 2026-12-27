@@ -26,12 +26,18 @@ function formatDuration(sec) {
 export function MailboxModule({ ctx }) {
   const { s, a, patch, secret, session, tell } = ctx;
   const [tab, setTab] = useState("system"); // system | bot | neighbor
+  const [actorId, setActorId] = useState("random"); // random | bot.id
   const [activeMailId, setActiveMailId] = useState(null);
   const [composing, setComposing] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [replyText, setReplyText] = useState("");
   const [busy, setBusy] = useState(false);
+  const pickBot = () => {
+    const list = s.assistants || [a];
+    if (actorId === "random") return list[Math.floor(Math.random() * list.length)] || a;
+    return list.find((b) => b.id === actorId) || a;
+  };
 
   const mails = s.mails || [];
   const filtered = mails.filter((m) => m.category === tab);
@@ -80,7 +86,9 @@ export function MailboxModule({ ctx }) {
 
   async function triggerBotLetter(reason = "随手想给你写封信") {
     if (busy) return;
-    if (!s.api?.url || !(a.model || s.api?.model) || !secret?.trim()) {
+    const actor = pickBot();
+    const modelName = actor.model || s.defaultModels?.chat || s.api?.model || "";
+    if (!s.api?.url || !modelName || !secret?.trim()) {
       return tell?.("先配置聊天模型和 API Key 才能让小机写信");
     }
     setBusy(true);
@@ -91,20 +99,20 @@ export function MailboxModule({ ctx }) {
         [
           {
             role: "system",
-            content: `${a.prompt || ""}\n你要给 ${s.human?.name || "对方"} 写一封放在小镇信箱里的信。第一行写简短主题，空一行写正文，用你平时说话的口吻，不要端着。`,
+            content: `${actor.prompt || ""}\n你要给 ${s.human?.name || "对方"} 写一封放在小镇信箱里的信。第一行写简短主题，空一行写正文，用你平时说话的口吻，不要端着。`,
           },
           { role: "user", content: reason },
         ],
-        { model: a.model || s.api.model },
+        { model: modelName },
       );
       const lines = raw.trim().split(/\r?\n/).filter(Boolean);
-      const mailSubject = lines.length > 1 ? lines[0].replace(/^(主题[:：]?|#+)\s*/, "").slice(0, 60) : `${a.name || "小机"}的来信`;
+      const mailSubject = lines.length > 1 ? lines[0].replace(/^(主题[:：]?|#+)/, "").trim().slice(0, 60) : `${actor.name || "小机"}的来信`;
       const mailBody = (lines.length > 1 ? lines.slice(1).join("\n") : raw).trim().slice(0, 5000);
       const item = {
         id: makeId("mail"),
         category: "bot",
-        fromId: a.botId || "H_000000",
-        fromName: a.name || "小机",
+        fromId: actor.botId || "H_000000",
+        fromName: actor.name || "小机",
         toId: humanId,
         toName: s.human?.name || "我",
         subject: mailSubject,
@@ -115,7 +123,7 @@ export function MailboxModule({ ctx }) {
       };
       patch({ mails: [item, ...mails].slice(0, 120) });
       setTab("bot");
-      tell?.(`收到 ${a.name || "小机"} 的一封新信`);
+      tell?.(`收到 ${actor.name || "小机"} 的一封新信`);
     } catch (err) {
       tell?.(err.message || "写信失败");
     } finally {
@@ -127,14 +135,15 @@ export function MailboxModule({ ctx }) {
     e.preventDefault();
     const cleanBody = body.trim();
     if (!cleanBody || busy) return;
-    const cleanSubject = subject.trim() || `写给 ${a.name || "小机"} 的信`;
-    const targetName = a.name || "小机";
+    const actor = pickBot();
+    const cleanSubject = subject.trim() || `写给 ${actor.name || "小机"} 的信`;
+    const targetName = actor.name || "小机";
     const newMail = {
       id: makeId("mail"),
       category: "bot",
       fromId: humanId,
       fromName: s.human?.name || "我",
-      toId: a.botId || "H_000000",
+      toId: actor.botId || "H_000000",
       toName: targetName,
       subject: cleanSubject.slice(0, 80),
       content: cleanBody.slice(0, 6000),
@@ -152,7 +161,8 @@ export function MailboxModule({ ctx }) {
     tell?.(`信件已寄给 ${targetName}`);
 
     // 写给小机且配置了 API 时，自动生成小机回信
-    if (s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
+    const modelName = actor.model || s.defaultModels?.chat || s.api?.model || "";
+    if (s.api?.url && modelName && secret?.trim()) {
       setBusy(true);
       try {
         const reply = await complete(
@@ -161,19 +171,19 @@ export function MailboxModule({ ctx }) {
           [
             {
               role: "system",
-              content: `${a.prompt || ""}\n你刚在信箱里收到 ${s.human?.name || "对方"} 寄来的信，用你平时说话的口吻写一封回信。`,
+              content: `${actor.prompt || ""}\n你刚在信箱里收到 ${s.human?.name || "对方"} 寄来的信，用你平时说话的口吻写一封回信。`,
             },
             {
               role: "user",
               content: `主题：${newMail.subject}\n正文：${newMail.content}`,
             },
           ],
-          { model: a.model || s.api.model },
+          { model: modelName },
         );
         const botReply = {
           id: makeId("mr"),
           fromKind: "bot",
-          fromName: a.name || "小机",
+          fromName: targetName,
           content: reply.trim().slice(0, 3000),
           time: Date.now(),
         };
@@ -182,7 +192,7 @@ export function MailboxModule({ ctx }) {
             m.id === newMail.id ? { ...m, replies: [...m.replies, botReply] } : m,
           ),
         });
-        tell?.(`${a.name || "小机"} 给你回信了`);
+        tell?.(`${targetName} 给你回信了`);
       } catch {
         // ignore auto-reply error
       } finally {
@@ -212,45 +222,50 @@ export function MailboxModule({ ctx }) {
     setReplyText("");
     tell?.("已回信");
 
-    if (activeMail.category === "bot" && s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
-      setBusy(true);
-      try {
-        const threadCtx = [
-          `主题：${activeMail.subject}`,
-          `原信（${activeMail.fromName}）：${activeMail.content}`,
-          ...[...(activeMail.replies || []), myReply].map((r) => `${r.fromName}：${r.content}`),
-        ].join("\n");
-        const reply = await complete(
-          s.api,
-          secret,
-          [
-            {
-              role: "system",
-              content: `${a.prompt || ""}\n你在信箱里看到对方的回信，自然地接着回一封短信。`,
-            },
-            { role: "user", content: threadCtx },
-          ],
-          { model: a.model || s.api.model },
-        );
-        const botReply = {
-          id: makeId("mr"),
-          fromKind: "bot",
-          fromName: a.name || "小机",
-          content: reply.trim().slice(0, 3000),
-          time: Date.now(),
-        };
-        patch({
-          mails: updatedList.map((m) =>
-            m.id === activeMail.id
-              ? { ...m, replies: [...(m.replies || []), botReply].slice(0, 40) }
-              : m,
-          ),
-        });
-        tell?.(`${a.name || "小机"} 又回了一封信`);
-      } catch {
-        // ignore
-      } finally {
-        setBusy(false);
+    if (activeMail.category === "bot") {
+      const list = s.assistants || [a];
+      const actor = list.find((b) => (b.botId && (b.botId === activeMail.fromId || b.botId === activeMail.toId)) || b.name === activeMail.fromName || b.name === activeMail.toName) || pickBot();
+      const modelName = actor.model || s.defaultModels?.chat || s.api?.model || "";
+      if (s.api?.url && modelName && secret?.trim()) {
+        setBusy(true);
+        try {
+          const threadCtx = [
+            `主题：${activeMail.subject}`,
+            `原信（${activeMail.fromName}）：${activeMail.content}`,
+            ...[...(activeMail.replies || []), myReply].map((r) => `${r.fromName}：${r.content}`),
+          ].join("\n");
+          const reply = await complete(
+            s.api,
+            secret,
+            [
+              {
+                role: "system",
+                content: `${actor.prompt || ""}\n你在信箱里看到对方的回信，自然地接着回一封短信。`,
+              },
+              { role: "user", content: threadCtx },
+            ],
+            { model: modelName },
+          );
+          const botReply = {
+            id: makeId("mr"),
+            fromKind: "bot",
+            fromName: actor.name || "小机",
+            content: reply.trim().slice(0, 3000),
+            time: Date.now(),
+          };
+          patch({
+            mails: updatedList.map((m) =>
+              m.id === activeMail.id
+                ? { ...m, replies: [...(m.replies || []), botReply].slice(0, 40) }
+                : m,
+            ),
+          });
+          tell?.(`${actor.name || "小机"} 又回了一封信`);
+        } catch {
+          // ignore
+        } finally {
+          setBusy(false);
+        }
       }
     }
   }
@@ -284,16 +299,26 @@ export function MailboxModule({ ctx }) {
       </div>
 
       {tab === "bot" && (
-        <label className="hgPrefRow">
-          <input
-            type="checkbox"
-            checked={mailToolOn}
-            onChange={(e) =>
-              patch({ toolsEnabled: { ...(s.toolsEnabled || {}), mail: e.target.checked } })
-            }
-          />
-          <span>允许聊天中或离开太久时概率触发 {a.name || "小机"} 写信</span>
-        </label>
+        <>
+          <label className="hgPrefRow">
+            <input
+              type="checkbox"
+              checked={mailToolOn}
+              onChange={(e) =>
+                patch({ toolsEnabled: { ...(s.toolsEnabled || {}), mail: e.target.checked } })
+              }
+            />
+            <span>允许聊天中或离开太久时概率触发小机写信</span>
+          </label>
+          {s.assistants.length > 1 && (
+            <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+              <button type="button" className={"hgGlassBtn" + (actorId === "random" ? " on" : "")} onClick={() => setActorId("random")}>随机小机</button>
+              {s.assistants.map((b) => (
+                <button key={b.id} type="button" className={"hgGlassBtn" + (actorId === b.id ? " on" : "")} onClick={() => setActorId(b.id)}>{b.name || "未命名小机"}</button>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <div className="hgModRow">
@@ -314,14 +339,14 @@ export function MailboxModule({ ctx }) {
             disabled={busy}
             onClick={() => triggerBotLetter("想起你了，随手写封信塞进信箱")}
           >
-            {busy ? "写信中…" : `让 ${a.name || "小机"} 写封信`}
+            {busy ? "写信中…" : actorId === "random" && s.assistants.length > 1 ? "随机小机写封信" : `让 ${pickBot().name || "小机"} 写封信`}
           </button>
         )}
       </div>
 
       {composing && (
         <form className="hgModCard" onSubmit={handleComposeSubmit}>
-          <small style={{ opacity: 0.78 }}>收件人：{a.name || "小机"}</small>
+          <small style={{ opacity: 0.78 }}>收件人：{actorId === "random" && s.assistants.length > 1 ? "随机小机（或上方先选一位）" : (pickBot().name || "小机")}</small>
           <input
             className="hgSettingInput"
             placeholder="信件主题（可选）"
@@ -707,7 +732,16 @@ export function WishModule({ ctx }) {
 // ============ 电话（主动呼出 / 小机来电 / 语音打通 / 删除通话记录） ============
 export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
   const { s, a, patch, secret, tell } = ctx;
+  const [targetBotId, setTargetBotId] = useState(() => initialIncoming?.botId || "random");
   const [inCall, setInCall] = useState(Boolean(initialIncoming));
+  const [activeCallBotId, setActiveCallBotId] = useState(() => initialIncoming?.botId || a.id);
+  const list = s.assistants || [a];
+  const activeCallBot = list.find((b) => b.id === activeCallBotId) || a;
+  const previewBot = targetBotId === "random" ? a : (list.find((b) => b.id === targetBotId) || a);
+  const pickCallBot = () => {
+    if (targetBotId === "random") return list[Math.floor(Math.random() * list.length)] || a;
+    return list.find((b) => b.id === targetBotId) || a;
+  };
   const [direction, setDirection] = useState(initialIncoming ? "incoming" : "outgoing");
   const [callSeconds, setCallSeconds] = useState(0);
   const [transcript, setTranscript] = useState(() =>
@@ -777,11 +811,14 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
   }
 
   async function startOutgoingCall() {
+    const callee = pickCallBot();
+    setActiveCallBotId(callee.id);
     setInCall(true);
     setDirection("outgoing");
     setCallSeconds(0);
     setTranscript([]);
-    if (s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
+    const modelName = callee.model || s.defaultModels?.chat || s.api?.model || "";
+    if (s.api?.url && modelName && secret?.trim()) {
       setBusy(true);
       try {
         const opening = await complete(
@@ -790,11 +827,11 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
           [
             {
               role: "system",
-              content: `${a.prompt || ""}\n${s.human?.name || "对方"} 刚给你打来语音电话，你接通后自然开口说一两句（口语化、像真打电话，不带动作括号）。`,
+              content: `${callee.prompt || ""}\n${s.human?.name || "对方"} 刚给你打来语音电话，你接通后自然开口说一两句（口语化、像真打电话，不带动作括号）。`,
             },
             { role: "user", content: "（电话刚接通）" },
           ],
-          { model: a.model || s.api.model },
+          { model: modelName },
         );
         const clean = opening.trim().slice(0, 600);
         setTranscript([{ role: "assistant", text: clean, time: Date.now() }]);
@@ -818,7 +855,8 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
     const nextList = [...transcript, userEntry];
     setTranscript(nextList);
     setInput("");
-    if (!s.api?.url || !(a.model || s.api?.model) || !secret?.trim()) {
+    const modelName = activeCallBot.model || s.defaultModels?.chat || s.api?.model || "";
+    if (!s.api?.url || !modelName || !secret?.trim()) {
       tell?.("未配置聊天模型，暂无法通话回复");
       return;
     }
@@ -834,11 +872,11 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
         [
           {
             role: "system",
-            content: `${a.prompt || ""}\n你正在和 ${s.human?.name || "对方"} 打语音电话。回复简短口语化（1～3句），适合直接念出来，不要带括号动作描述。`,
+            content: `${activeCallBot.prompt || ""}\n你正在和 ${s.human?.name || "对方"} 打语音电话。回复简短口语化（1～3句），适合直接念出来，不要带括号动作描述。`,
           },
           ...apiMsgs,
         ],
-        { model: a.model || s.api.model },
+        { model: modelName },
       );
       const clean = reply.trim().slice(0, 800);
       setTranscript((prev) => [...prev, { role: "assistant", text: clean, time: Date.now() }]);
@@ -894,8 +932,8 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
     setSpeaking(false);
     const log = {
       id: makeId("call"),
-      botId: a.botId || "H_000000",
-      botName: a.name || "小机",
+      botId: activeCallBot.botId || "H_000000",
+      botName: activeCallBot.name || "小机",
       direction,
       durationSec: callSeconds,
       time: Date.now(),
@@ -927,9 +965,9 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
         <div className="hgModCard hgCallActive">
           <div className="hgCallAvatarWrap">
             <div className={"hgCallRing" + (speaking ? " pulsing" : "")}>
-              <Avatar look={a.look} />
+              <Avatar look={activeCallBot.look} />
             </div>
-            <b>{a.name || "小机"}</b>
+            <b>{activeCallBot.name || "小机"}</b>
             <small>
               {direction === "incoming" ? "小机来电" : "语音通话中"} · {formatDuration(callSeconds)}
               {speaking ? " · 正在说话" : busy ? " · 思考中…" : ""}
@@ -939,7 +977,7 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
           <div className="hgCallTranscript">
             {transcript.map((item, idx) => (
               <div key={idx} className={"hgCallLine " + item.role}>
-                <b>{item.role === "user" ? (s.human?.name || "我") : (a.name || "小机")}：</b>
+                <b>{item.role === "user" ? (s.human?.name || "我") : (activeCallBot.name || "小机")}：</b>
                 <span>{item.text}</span>
               </div>
             ))}
@@ -990,18 +1028,39 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
         </div>
       ) : (
         <>
+          {list.length > 1 && (
+            <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={"hgGlassBtn" + (targetBotId === "random" ? " on" : "")}
+                onClick={() => setTargetBotId("random")}
+              >
+                随机小机
+              </button>
+              {list.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={"hgGlassBtn" + (targetBotId === b.id ? " on" : "")}
+                  onClick={() => setTargetBotId(b.id)}
+                >
+                  {b.name || "未命名小机"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="hgModCard" style={{ alignItems: "center", textAlign: "center" }}>
             <div className="hgCallRing">
-              <Avatar look={a.look} />
+              <Avatar look={previewBot.look} />
             </div>
-            <b>{a.name || "小机"}</b>
+            <b>{targetBotId === "random" && list.length > 1 ? "随机拨给一位小机" : (previewBot.name || "小机")}</b>
             <small style={{ opacity: 0.78 }}>接入语音接口后可实时朗读，未配置时自动用系统语音兜底</small>
             <button
               type="button"
               className="hgGlassBtn on full"
               onClick={startOutgoingCall}
             >
-              📞 拨打语音电话
+              📞 {targetBotId === "random" && list.length > 1 ? "随机拨打语音电话" : `拨打给 ${previewBot.name || "小机"}`}
             </button>
           </div>
 
@@ -1013,7 +1072,7 @@ export function CallModule({ ctx, initialIncoming = null, onClearIncoming }) {
                 patch({ toolsEnabled: { ...(s.toolsEnabled || {}), call: e.target.checked } })
               }
             />
-            <span>允许聊天时触发 {a.name || "小机"} 主动来电</span>
+            <span>允许聊天时触发小机主动来电</span>
           </label>
 
           <div className="hgConvList">

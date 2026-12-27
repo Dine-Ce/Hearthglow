@@ -1096,7 +1096,8 @@ body:has(dialog[open]) .app > .toast {
 
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   width: 100%;
   max-width: 498px;
   min-height: 100dvh;
@@ -1236,10 +1237,18 @@ body:has(dialog[open]) .app > .toast {
   color: var(--pg-accent);
 }
 .hgPhoneTopBar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  padding: 6px 0 8px;
+  margin: -4px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.36) 75%, transparent 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .hgThemeDots {
   display: flex;
@@ -3640,8 +3649,22 @@ main.onboarding.fullStage.dressFull .partTabs .on {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   text-align: center;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.98) !important;
+  color: var(--pg-ink, #3c3056) !important;
+  border-radius: 24px;
+  box-shadow: 0 18px 42px rgba(24, 18, 34, 0.32);
+}
+.hgIncomingCard b {
+  font-size: 16px;
+  color: var(--pg-ink, #3c3056);
+}
+.hgIncomingCard small {
+  font-size: 13px;
+  color: var(--pg-sub, #574a6e);
+  opacity: 1;
 }
 .hgSetGroupBtn {
   flex-direction: row;

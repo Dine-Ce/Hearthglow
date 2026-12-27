@@ -391,12 +391,6 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
       </div>
 
       <section className="hgGlassCard hgShellBody">
-        <div className="hgShellIcon">
-          <AppGlyph id={app.id} />
-        </div>
-        <h2>{app.name}</h2>
-        <p>{app.desc}</p>
-
         {appId === "dress" && (
           <div className="hgShellSettings">
             <small>我的头像</small>

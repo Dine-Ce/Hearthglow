@@ -139,7 +139,6 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
       moved: false,
     };
     setHeld(true);
-    triggerSquish();
   }
   function drag(e) {
     const t = ref.current;
@@ -160,7 +159,10 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
     e.stopPropagation();
     setHeld(false);
     ref.current = null;
-    if (!t.moved && e.type === "pointerup") click?.();
+    if (!t.moved && e.type === "pointerup") {
+      triggerSquish();
+      click?.();
+    }
   }
   return (
     <button

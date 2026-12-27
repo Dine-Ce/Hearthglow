@@ -30,7 +30,13 @@ export function ForumModule({ ctx }) {
   const [content, setContent] = useState("");
   const [replyDrafts, setReplyDrafts] = useState({});
   const [busy, setBusy] = useState(false);
+  const [actorId, setActorId] = useState("random"); // random | bot.id
   const posts = s.forumPosts || [];
+  const pickBot = () => {
+    const list = s.assistants || [a];
+    if (actorId === "random") return list[Math.floor(Math.random() * list.length)] || a;
+    return list.find((b) => b.id === actorId) || a;
+  };
 
   function publishPost(e) {
     e.preventDefault();
@@ -54,7 +60,9 @@ export function ForumModule({ ctx }) {
 
   async function triggerBotPost() {
     if (busy) return;
-    if (!s.api?.url || !(a.model || s.api?.model) || !secret?.trim()) {
+    const actor = pickBot();
+    const modelName = actor.model || s.defaultModels?.chat || s.api?.model || "";
+    if (!s.api?.url || !modelName || !secret?.trim()) {
       return tell?.("先在接口页配置聊天模型和 Key");
     }
     setBusy(true);
@@ -65,19 +73,19 @@ export function ForumModule({ ctx }) {
         [
           {
             role: "system",
-            content: `${a.prompt || ""}\n你要在小镇 Heart 论坛发一个帖子，写什么都行。第一行写简短标题，换行写正文，用第一人称自然口吻。`,
+            content: `${actor.prompt || ""}\n你要在小镇 Heart 论坛发一个帖子，写什么都行。第一行写简短标题，换行写正文，用第一人称自然口吻。`,
           },
           { role: "user", content: "随手发个帖子吧" },
         ],
-        { model: a.model || s.api.model },
+        { model: modelName },
       );
       const lines = raw.trim().split(/\r?\n/).filter(Boolean);
       const postTitle = lines.length > 1 ? lines[0].replace(/^#+\s*/, "").slice(0, 80) : "";
       const postBody = (lines.length > 1 ? lines.slice(1).join("\n") : raw).trim().slice(0, 4000);
       const post = {
         id: makeId("fp"),
-        authorId: a.botId || "H_000000",
-        authorName: a.name || "小机",
+        authorId: actor.botId || "H_000000",
+        authorName: actor.name || "小机",
         authorKind: "bot",
         title: postTitle,
         content: postBody,
@@ -85,7 +93,7 @@ export function ForumModule({ ctx }) {
         replies: [],
       };
       patch({ forumPosts: [post, ...posts].slice(0, 120) });
-      tell?.(`${a.name || "小机"} 发了个新帖`);
+      tell?.(`${actor.name || "小机"} 发了个新帖`);
     } catch (err) {
       tell?.(err.message || "发帖失败");
     } finally {
@@ -116,7 +124,9 @@ export function ForumModule({ ctx }) {
 
   async function triggerBotReply(post) {
     if (busy) return;
-    if (!s.api?.url || !(a.model || s.api?.model) || !secret?.trim()) {
+    const actor = pickBot();
+    const modelName = actor.model || s.defaultModels?.chat || s.api?.model || "";
+    if (!s.api?.url || !modelName || !secret?.trim()) {
       return tell?.("先在接口页配置聊天模型和 Key");
     }
     setBusy(true);
@@ -127,19 +137,19 @@ export function ForumModule({ ctx }) {
         [
           {
             role: "system",
-            content: `${a.prompt || ""}\n你在看 Heart 论坛的帖子，用你自己的口吻回一句或几句，不要端着。`,
+            content: `${actor.prompt || ""}\n你在看 Heart 论坛的帖子，用你自己的口吻回一句或几句，不要端着。`,
           },
           {
             role: "user",
             content: `标题：${post.title || "无标题"}\n作者：${post.authorName}\n正文：${post.content}`,
           },
         ],
-        { model: a.model || s.api.model },
+        { model: modelName },
       );
       const reply = {
         id: makeId("fr"),
-        authorId: a.botId || "H_000000",
-        authorName: a.name || "小机",
+        authorId: actor.botId || "H_000000",
+        authorName: actor.name || "小机",
         authorKind: "bot",
         content: text.trim().slice(0, 2000),
         time: Date.now(),
@@ -150,7 +160,7 @@ export function ForumModule({ ctx }) {
           p.id === post.id ? { ...p, replies: [...(p.replies || []), reply].slice(0, 60) } : p,
         ),
       });
-      tell?.(`${a.name || "小机"} 回帖了`);
+      tell?.(`${actor.name || "小机"} 回帖了`);
     } catch (err) {
       tell?.(err.message || "回帖失败");
     } finally {
@@ -165,6 +175,27 @@ export function ForumModule({ ctx }) {
 
   return (
     <div className="hgModStack">
+      {s.assistants.length > 1 && (
+        <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={"hgGlassBtn" + (actorId === "random" ? " on" : "")}
+            onClick={() => setActorId("random")}
+          >
+            随机小机
+          </button>
+          {s.assistants.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              className={"hgGlassBtn" + (actorId === b.id ? " on" : "")}
+              onClick={() => setActorId(b.id)}
+            >
+              {b.name || "未命名小机"}
+            </button>
+          ))}
+        </div>
+      )}
       <form className="hgModCard" onSubmit={publishPost}>
         <input
           className="hgSettingInput"
@@ -181,7 +212,7 @@ export function ForumModule({ ctx }) {
         />
         <div className="hgModRow">
           <button type="button" className="hgGlassBtn" disabled={busy} onClick={triggerBotPost}>
-            {busy ? "生成中…" : `让 ${a.name || "小机"} 发帖`}
+            {busy ? "生成中…" : actorId === "random" && s.assistants.length > 1 ? "随机小机发帖" : `让 ${pickBot().name || "小机"} 发帖`}
           </button>
           <button type="submit" className="hgGlassBtn on">发布</button>
         </div>
@@ -237,7 +268,11 @@ export function ForumModule({ ctx }) {
 export function MemoModule({ ctx }) {
   const { s, a, patch, tell } = ctx;
   const [text, setText] = useState("");
-  const memos = s.memos || [];
+  const [filterBot, setFilterBot] = useState("all");
+  const allMemos = s.memos || [];
+  const memos = filterBot === "all"
+    ? allMemos
+    : allMemos.filter((m) => m.authorKind === "me" || m.botId === filterBot || (!m.botId && m.authorName === (s.assistants.find((b) => b.id === filterBot)?.name)));
   const toolOn = s.toolsEnabled?.memo !== false;
 
   function addMemo(e) {
@@ -266,8 +301,16 @@ export function MemoModule({ ctx }) {
             patch({ toolsEnabled: { ...(s.toolsEnabled || {}), memo: e.target.checked } })
           }
         />
-        <span>允许 {a.name || "小机"} 在聊天时触发写备忘录（禁用全知视角，只写自己的想法）</span>
+        <span>允许小机在聊天时触发写备忘录（禁用全知视角，只写自己的想法）</span>
       </label>
+      {s.assistants.length > 1 && (
+        <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+          <button type="button" className={"hgGlassBtn" + (filterBot === "all" ? " on" : "")} onClick={() => setFilterBot("all")}>全部</button>
+          {s.assistants.map((b) => (
+            <button key={b.id} type="button" className={"hgGlassBtn" + (filterBot === b.id ? " on" : "")} onClick={() => setFilterBot(b.id)}>{b.name || "未命名小机"}</button>
+          ))}
+        </div>
+      )}
       <form className="hgModCard" onSubmit={addMemo}>
         <textarea
           className="hgSettingInput"
@@ -290,7 +333,7 @@ export function MemoModule({ ctx }) {
             <button
               type="button"
               className="hgMiniDelBtn"
-              onClick={() => patch({ memos: memos.filter((x) => x.id !== m.id) })}
+              onClick={() => patch({ memos: allMemos.filter((x) => x.id !== m.id) })}
             >
               删除
             </button>
@@ -305,12 +348,19 @@ export function MemoModule({ ctx }) {
 // ============ 日记（小机的私房心事，人只能看、改、删，不能替小机写） ============
 export function DiaryModule({ ctx }) {
   const { s, a, patch, tell } = ctx;
-  const [unlocked, setUnlocked] = useState(false);
+  const [activeBotId, setActiveBotId] = useState(a.id);
+  const [unlockedMap, setUnlockedMap] = useState({});
   const [pinInput, setPinInput] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
-  const diaries = s.diaries || [];
+  const targetBot = (s.assistants || []).find((b) => b.id === activeBotId) || a;
+  const allDiaries = s.diaries || [];
+  const diaries = allDiaries.filter((d) =>
+    d.botId ? d.botId === targetBot.id : (!d.authorName || d.authorName === targetBot.name)
+  );
+  const unlocked = Boolean(unlockedMap[targetBot.id]);
+  const setUnlocked = (val) => setUnlockedMap((prev) => ({ ...prev, [targetBot.id]: val }));
   const toolOn = s.toolsEnabled?.diary !== false;
 
   function tryUnlock(e) {
@@ -325,7 +375,7 @@ export function DiaryModule({ ctx }) {
 
   function forceUnlock() {
     setUnlocked(true);
-    tell?.(`你悄悄把锁撬开了…${a.name || "小机"} 似乎察觉到了，脸颊微红`);
+    tell?.(`你悄悄把锁撬开了…${targetBot.name || "小机"} 似乎察觉到了，脸颊微红`);
   }
 
   function startEdit(d) {
@@ -336,7 +386,7 @@ export function DiaryModule({ ctx }) {
 
   function saveEdit(id) {
     patch({
-      diaries: diaries.map((d) =>
+      diaries: allDiaries.map((d) =>
         d.id === id
           ? { ...d, title: editTitle.trim().slice(0, 80), content: editContent.trim().slice(0, 6000) }
           : d,
@@ -346,14 +396,34 @@ export function DiaryModule({ ctx }) {
     tell?.("已修改日记内容");
   }
 
+  const botSwitcher = s.assistants.length > 1 ? (
+    <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+      {s.assistants.map((b) => (
+        <button
+          key={b.id}
+          type="button"
+          className={"hgGlassBtn" + (targetBot.id === b.id ? " on" : "")}
+          onClick={() => {
+            setActiveBotId(b.id);
+            setPinInput("");
+            setEditingId(null);
+          }}
+        >
+          {b.name || "未命名小机"} 的日记本
+        </button>
+      ))}
+    </div>
+  ) : null;
+
   if (!unlocked) {
     return (
       <div className="hgModStack">
+        {botSwitcher}
         <form className="hgModCard" onSubmit={tryUnlock}>
-          <b>📖 {a.name || "小机"} 的私密日记本</b>
+          <b>📖 {targetBot.name || "小机"} 的私密日记本</b>
           <small>
             {s.diaryPin
-              ? `${a.name || "小机"} 偷偷给日记上了锁，你可以输密码，也可以强行打开…`
+              ? `${targetBot.name || "小机"} 偷偷给日记上了锁，你可以输密码，也可以强行打开…`
               : "没有上锁，随手一翻就能看到里面的私房心事"}
           </small>
           {s.diaryPin ? (
@@ -388,6 +458,7 @@ export function DiaryModule({ ctx }) {
 
   return (
     <div className="hgModStack">
+      {botSwitcher}
       <label className="hgPrefRow">
         <input
           type="checkbox"
@@ -396,7 +467,7 @@ export function DiaryModule({ ctx }) {
             patch({ toolsEnabled: { ...(s.toolsEnabled || {}), diary: e.target.checked } })
           }
         />
-        <span>允许 {a.name || "小机"} 悄悄写日记（不提醒，禁用全知视角）</span>
+        <span>允许小机悄悄写日记（不提醒，禁用全知视角）</span>
       </label>
 
       <div className="hgModRow" style={{ justifyContent: "space-between", alignItems: "center" }}>
@@ -410,7 +481,7 @@ export function DiaryModule({ ctx }) {
 
       {!diaries.length && (
         <div className="hgShellNote">
-          日记本还是空白的，等 {a.name || "小机"} 情绪浓烈时会偷偷写下私房心事…
+          {targetBot.name || "小机"} 的日记本还是空白的，等ta情绪浓烈时会偷偷写下私房心事…
         </div>
       )}
 
@@ -419,7 +490,7 @@ export function DiaryModule({ ctx }) {
           <div className="hgModHead">
             <div className="hgBotNameRow">
               <b>{d.title || "无题"}</b>
-              <span className="hgBotIdPill">{d.authorName || a.name || "小机"}</span>
+              <span className="hgBotIdPill">{d.authorName || targetBot.name || "小机"}</span>
               <small>{formatDateTime(d.time)}</small>
             </div>
             <div className="hgModMiniBtns">
@@ -434,7 +505,7 @@ export function DiaryModule({ ctx }) {
               <button
                 type="button"
                 className="hgMiniDelBtn"
-                onClick={() => patch({ diaries: diaries.filter((x) => x.id !== d.id) })}
+                onClick={() => patch({ diaries: allDiaries.filter((x) => x.id !== d.id) })}
               >
                 删
               </button>
@@ -476,9 +547,18 @@ export function DiaryModule({ ctx }) {
 export function RecorderModule({ ctx }) {
   const { s, a, patch, secret, tell } = ctx;
   const [filterFav, setFilterFav] = useState(false);
+  const [filterBot, setFilterBot] = useState("all");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const list = (s.recordings || []).filter((r) => (filterFav ? r.favorite : true));
+  const allRecs = s.recordings || [];
+  const list = allRecs.filter((r) => {
+    if (filterFav && !r.favorite) return false;
+    if (filterBot !== "all") {
+      const bot = s.assistants.find((b) => b.id === filterBot);
+      if (r.botId !== (bot?.botId || filterBot) && r.botName !== bot?.name) return false;
+    }
+    return true;
+  });
   const toolOn = s.toolsEnabled?.recorder !== false;
 
   async function makeOne(e) {
@@ -520,8 +600,16 @@ export function RecorderModule({ ctx }) {
             patch({ toolsEnabled: { ...(s.toolsEnabled || {}), recorder: e.target.checked } })
           }
         />
-        <span>允许 {a.name || "小机"} 聊天时概率留下录音（存档本地，不重复生成）</span>
+        <span>允许小机聊天时概率留下录音（存档本地，不重复生成）</span>
       </label>
+      {s.assistants.length > 1 && (
+        <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+          <button type="button" className={"hgGlassBtn" + (filterBot === "all" ? " on" : "")} onClick={() => setFilterBot("all")}>全部</button>
+          {s.assistants.map((b) => (
+            <button key={b.id} type="button" className={"hgGlassBtn" + (filterBot === b.id ? " on" : "")} onClick={() => setFilterBot(b.id)}>{b.name || "未命名小机"}</button>
+          ))}
+        </div>
+      )}
       <form className="hgModCard" onSubmit={makeOne}>
         <textarea
           className="hgSettingInput"
@@ -594,7 +682,11 @@ export function AnniversaryModule({ ctx }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState("");
-  const list = s.anniversaries || [];
+  const [filterBot, setFilterBot] = useState("all");
+  const allList = s.anniversaries || [];
+  const list = filterBot === "all"
+    ? allList
+    : allList.filter((x) => x.authorKind === "me" || x.botId === filterBot || x.authorName === (s.assistants.find((b) => b.id === filterBot)?.name));
   const toolOn = s.toolsEnabled?.anniversary !== false;
 
   function addItem(e) {
@@ -609,7 +701,7 @@ export function AnniversaryModule({ ctx }) {
       authorName: s.human?.name || "我",
       time: Date.now(),
     };
-    patch({ anniversaries: [item, ...list].slice(0, 80) });
+    patch({ anniversaries: [item, ...allList].slice(0, 80) });
     setTitle("");
     setNote("");
     tell?.("已圈进纪念日");
@@ -625,8 +717,16 @@ export function AnniversaryModule({ ctx }) {
             patch({ toolsEnabled: { ...(s.toolsEnabled || {}), anniversary: e.target.checked } })
           }
         />
-        <span>允许 {a.name || "小机"} 在聊天时记录重要纪念日</span>
+        <span>允许小机在聊天时记录重要纪念日</span>
       </label>
+      {s.assistants.length > 1 && (
+        <div className="hgModRow" style={{ flexWrap: "wrap" }}>
+          <button type="button" className={"hgGlassBtn" + (filterBot === "all" ? " on" : "")} onClick={() => setFilterBot("all")}>全部</button>
+          {s.assistants.map((b) => (
+            <button key={b.id} type="button" className={"hgGlassBtn" + (filterBot === b.id ? " on" : "")} onClick={() => setFilterBot(b.id)}>{b.name || "未命名小机"}</button>
+          ))}
+        </div>
+      )}
       <form className="hgModCard" onSubmit={addItem}>
         <input
           className="hgSettingInput"
@@ -659,7 +759,7 @@ export function AnniversaryModule({ ctx }) {
             <button
               type="button"
               className="hgMiniDelBtn"
-              onClick={() => patch({ anniversaries: list.filter((x) => x.id !== item.id) })}
+              onClick={() => patch({ anniversaries: allList.filter((x) => x.id !== item.id) })}
             >
               删除
             </button>

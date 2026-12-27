@@ -104,7 +104,10 @@ function Dress({ ctx }) {
     const ret = dressReturn;
     setDressReturn?.("town");
     setDressBotId?.(null);
-    if (ret === "phoneHome") {
+    if (ret === "cards") {
+      setPhoneViewJump?.("cards");
+      setPage("chat");
+    } else if (ret === "phoneHome") {
       setPhoneViewJump?.("home");
       setPage("chat");
     } else {
@@ -117,7 +120,7 @@ function Dress({ ctx }) {
         <button
           type="button"
           className="hudIconBtn"
-          aria-label={dressReturn === "phoneHome" ? "返回小手机主页" : "返回小镇"}
+          aria-label={dressReturn === "cards" ? "返回角色卡" : dressReturn === "phoneHome" ? "返回小手机主页" : "返回小镇"}
           onClick={handleBack}
         >
           <I n="back" size={20} />
@@ -941,7 +944,7 @@ function App() {
     setDressBotId,
     openDressForBot: (botId) => {
       setDressBotId(botId || a.id);
-      setDressReturn("phoneHome");
+      setDressReturn("cards");
       setPage("dress");
     },
   };

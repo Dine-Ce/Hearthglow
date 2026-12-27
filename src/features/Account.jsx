@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { I } from "../art/Art.jsx";
 import { LaceAvatarFrame } from "../Avatar.jsx";
 import { importSave } from "../state.js";
+import { APP_VERSION } from "../updater.js";
 import {
   signUpWithEmail,
   signInWithPassword,
@@ -175,6 +176,9 @@ export function Account({ ctx }) {
         <button type="button" disabled={busy} onClick={handleLogout}>
           退出登录
         </button>
+        <small className="caption" style={{ textAlign: "center", opacity: 0.72 }}>
+          当前版本：v{APP_VERSION}
+        </small>
         <small className="caption">
           云端存档不会上传 API Key；换手机后登录同一个邮箱即可恢复小屋和记忆
         </small>

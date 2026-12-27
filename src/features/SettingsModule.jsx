@@ -189,33 +189,28 @@ export function SettingsModule({ ctx }) {
     const sections = [
       {
         id: "providers",
-        icon: "🔌",
         title: "供应商与 API / 模型",
         sub: `已配置 ${providers.length} 个供应商 · 当前：${s.api?.model || "未选模型"}`,
       },
       {
         id: "tools",
-        icon: "🧰",
         title: "本地工具与权限",
         sub: `已开启 ${enabledToolsCount}/${LOCAL_TOOLS.length} 项工具与权限`,
       },
       {
         id: "models",
-        icon: "🎛️",
         title: "默认模型配置",
         sub: "对话、生图、语音、联网、通知等分场景模型",
       },
       {
         id: "notify",
-        icon: "🔔",
         title: "通知与离开提醒",
         sub: ns.enabled ? `已开启 · ${activeTiers} 个离开档位` : "未开启（可设置 20/40/60/120 分钟）",
       },
       {
         id: "cloud",
-        icon: "☁️",
-        title: "云端账号、存档与总设置",
-        sub: "登录状态、云端同步与小镇基础设置",
+        title: "云端账号与存档",
+        sub: "登录状态与云端存档同步",
       },
     ];
     return (
@@ -227,7 +222,6 @@ export function SettingsModule({ ctx }) {
             className="hgModCard hgSetGroupBtn"
             onClick={() => setSection(item.id)}
           >
-            <span className="hgSetGroupIcon">{item.icon}</span>
             <span className="hgSetGroupText">
               <b>{item.title}</b>
               <small>{item.sub}</small>
@@ -490,13 +484,6 @@ export function SettingsModule({ ctx }) {
       {section === "cloud" && (
         <div className="hgModCard">
           <Account ctx={ctx} />
-          <button
-            type="button"
-            className="hgGlassBtn full"
-            onClick={() => setPanel("settings")}
-          >
-            打开小镇总设置
-          </button>
         </div>
       )}
     </div>

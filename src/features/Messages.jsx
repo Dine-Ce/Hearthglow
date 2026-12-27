@@ -578,6 +578,7 @@ export function MessagesApp({ ctx, onBack }) {
       patchUpdates.memos = [
         {
           id: makeId("memo"),
+          botId: botObj.id,
           authorKind: "bot",
           authorName: botObj.name || "小机",
           content: parsed.memo,
@@ -590,6 +591,7 @@ export function MessagesApp({ ctx, onBack }) {
       patchUpdates.diaries = [
         {
           id: makeId("dy"),
+          botId: botObj.id,
           authorKind: "bot",
           authorName: botObj.name || "小机",
           title: parsed.diary.title,
@@ -908,16 +910,19 @@ export function MessagesApp({ ctx, onBack }) {
     tell?.("已发到朋友圈");
   }
 
-  async function triggerBotMoment() {
+  async function triggerBotMoment(targetBot = null) {
     if (botPosting) return;
-    if (!s.api?.url || !(a.model || s.api?.model) || !secret?.trim()) {
+    const list = s.assistants || [a];
+    const chosen = targetBot || list[Math.floor(Math.random() * list.length)] || a;
+    const modelName = chosen.model || s.defaultModels?.chat || s.api?.model || "";
+    if (!s.api?.url || !modelName || !secret?.trim()) {
       return tell?.("先在接口页配置聊天模型和 Key");
     }
     setBotPosting(true);
     try {
       const sys = [
-        a.prompt,
-        `你的当前外观：${describeLook(a.look, a.name || "小机")}`,
+        chosen.prompt,
+        `你的当前外观：${describeLook(chosen.look, chosen.name || "小机")}`,
         `对方的当前外观：${describeLook(s.human?.look, s.human?.name || "小镇居民")}`,
         "请以你自己的第一人称发一条简短的朋友圈动态（1~3句，像发微信朋友圈一样自然，不要写括号动作）。",
       ].filter(Boolean).join("\n\n");
@@ -928,7 +933,7 @@ export function MessagesApp({ ctx, onBack }) {
           { role: "system", content: sys },
           { role: "user", content: "随手发一条此刻想发的朋友圈。" },
         ],
-        { model: a.model || s.api.model },
+        { model: modelName },
       );
       const cleanCaption = caption.trim().slice(0, 1000);
       const chance = typeof s.momentImageChance === "number" ? s.momentImageChance : 0.35;
@@ -936,7 +941,7 @@ export function MessagesApp({ ctx, onBack }) {
       let imgUrl = "";
       let lookRef = "";
       if (shouldDraw) {
-        lookRef = `${describeLook(a.look, a.name || "小机")}；${describeLook(s.human?.look, s.human?.name || "我")}`;
+        lookRef = `${describeLook(chosen.look, chosen.name || "小机")}；${describeLook(s.human?.look, s.human?.name || "我")}`;
         try {
           imgUrl = await generateImage(
             s.imageApi,
@@ -944,15 +949,15 @@ export function MessagesApp({ ctx, onBack }) {
             secret,
             `日系温馨手绘氛围配图，主题：${cleanCaption}；外观参考：${lookRef}`,
           );
-          saveToAlbum(imgUrl, cleanCaption, "moment", a);
+          saveToAlbum(imgUrl, cleanCaption, "moment", chosen);
         } catch (err) {
           tell?.(`动态已发，配图生成失败：${err.message}`);
         }
       }
       const post = {
         id: makeId("mo"),
-        authorId: a.botId || "H_000000",
-        authorName: a.name || "小机",
+        authorId: chosen.botId || "H_000000",
+        authorName: chosen.name || "小机",
         authorKind: "bot",
         content: cleanCaption,
         image: imgUrl,
@@ -961,7 +966,7 @@ export function MessagesApp({ ctx, onBack }) {
         time: Date.now(),
       };
       patch({ moments: [post, ...(s.moments || [])].slice(0, 80) });
-      tell?.(imgUrl ? "小机发了带图动态，图已存进相册" : "小机发了一条纯文字动态");
+      tell?.(imgUrl ? `${chosen.name || "小机"}发了带图动态，图已存进相册` : `${chosen.name || "小机"}发了一条纯文字动态`);
     } catch (err) {
       tell?.(err.message || "发布失败");
     } finally {
@@ -1668,8 +1673,32 @@ export function MessagesApp({ ctx, onBack }) {
                 上传图片
                 <input type="file" accept="image/*" onChange={handlePickMomentImg} />
               </label>
+              <button
+                type="button"
+                className="hgGlassBtn"
+                disabled={botPosting}
+                onClick={() => triggerBotMoment(null)}
+              >
+                {botPosting ? "发布中…" : "随机小机发一条"}
+              </button>
               <button type="submit" className="hgGlassBtn on">发布</button>
             </div>
+            {s.assistants.length > 1 && (
+              <div className="hgModRow" style={{ flexWrap: "wrap", marginTop: "6px" }}>
+                <small style={{ opacity: 0.75 }}>指定小机：</small>
+                {s.assistants.map((bot) => (
+                  <button
+                    key={bot.id}
+                    type="button"
+                    className="hgMiniDelBtn"
+                    disabled={botPosting}
+                    onClick={() => triggerBotMoment(bot)}
+                  >
+                    让 {bot.name || "未命名"} 发
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
 
           <div className="hgConvList">
