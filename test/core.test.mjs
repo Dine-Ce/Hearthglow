@@ -10,6 +10,9 @@ import {
   importSave,
   chatEndpoint,
   safeLook,
+  PHONE_THEMES,
+  PHONE_MATERIALS,
+  buildThemeStyle,
 } from "../src/state.js";
 test("工作冷却限制和购买防连点", () => {
   let s = work(fresh(), 50000, 0);
@@ -68,6 +71,22 @@ test("记忆字段和 Markdown 标题分栏，不认识的文字待复核", () =
   assert(!splitMemory("散文", "memo.txt").recognized);
   assert.throws(() => splitMemory("{", "a.json"));
 });
+test("全局装扮默认毛玻璃，预设与自定义颜色均安全生效并能存档", () => {
+  const s = fresh();
+  assert.equal(s.phoneTheme, "lavender");
+  assert.equal(s.phoneMaterial, "frosted");
+  assert.equal(PHONE_MATERIALS.frosted, "毛玻璃");
+  const preset = buildThemeStyle("mist", "");
+  assert.ok(preset["--bg"]);
+  const custom = buildThemeStyle("lavender", "#8a6dcc");
+  assert.equal(custom["--pg-accent"]?.startsWith("#"), true);
+  assert.equal(buildThemeStyle("lavender", "url()") ["--pg-accent"], buildThemeStyle("lavender", "")["--pg-accent"]);
+  s.phoneCustomColor = "#8a6dcc";
+  const restored = importSave(JSON.parse(exportSave(s)));
+  assert.equal(restored.phoneCustomColor, "#8a6dcc");
+  assert.equal(PHONE_THEMES.lavender.tint, "#c9b8e8");
+});
+
 test("接口地址校验与补全", () => {
   assert.equal(
     chatEndpoint("https://example.com/v1"),

@@ -22,7 +22,7 @@ export function Account({ ctx }) {
   const [busy, setBusy] = useState(false);
   const [syncInfo, setSyncInfo] = useState("");
 
-  const cottageId = a?.cottageId || "sweetie_00000000";
+  const cottageId = a?.cottageId || "sweetie_000000";
 
   async function withSessionRetry(fn) {
     try {

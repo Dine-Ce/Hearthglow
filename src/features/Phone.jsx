@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { I } from "../art/Art.jsx";
 import { Avatar } from "../Avatar.jsx";
-import { PHONE_APPS, PHONE_THEMES, PHONE_MATERIALS } from "../state.js";
+import {
+  PHONE_APPS,
+  PHONE_THEMES,
+  PHONE_MATERIALS,
+  isHex,
+  buildThemeStyle,
+} from "../state.js";
 import {
   ForumModule,
   MemoModule,
@@ -116,6 +122,34 @@ function AppGlyph({ id }) {
   );
 }
 
+function readAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      return reject(new Error("请选择图片文件"));
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx2d = canvas.getContext("2d");
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx2d.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => reject(new Error("头像读取失败"));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("文件读取失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
   const { s, a, patch, setPage, setPanel } = ctx;
   const [now, setNow] = useState(() => new Date());
@@ -124,7 +158,8 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
   const [moodDetail, setMoodDetail] = useState(s.mood?.detail || "");
   const temp = useLocalTemperature();
   const phoneTheme = Object.hasOwn(PHONE_THEMES, s.phoneTheme) ? s.phoneTheme : "lavender";
-  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "liquid";
+  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "frosted";
+  const customStyle = buildThemeStyle(phoneTheme, s.phoneCustomColor || "");
   const botId = /^H_\d{6}$/.test(a.botId || "") ? a.botId : "H_000000";
 
   useEffect(() => {
@@ -162,7 +197,10 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
   }
 
   return (
-    <main className={`hgPhone phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+    <main
+      className={`hgPhone phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
+      style={customStyle}
+    >
       <div className="hgPhoneAmbient" aria-hidden="true">
         <span className="hgOrb orb1" />
         <span className="hgOrb orb2" />
@@ -188,7 +226,7 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
               style={{ background: meta.tint }}
               title={meta.name}
               aria-label={meta.name}
-              onClick={() => patch({ phoneTheme: key })}
+              onClick={() => patch({ phoneTheme: key, phoneCustomColor: "" })}
             />
           ))}
         </div>
@@ -278,9 +316,9 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
             className="hgAppItem"
             onClick={() => launch(app.id)}
           >
-            <span className="hgAppIcon">
+            <div className="hgAppIcon">
               <AppGlyph id={app.id} />
-            </span>
+            </div>
             <span className="hgAppLabel">{app.name}</span>
           </button>
         ))}
@@ -310,7 +348,8 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
   const { s, patch, setPage, setPanel, tell } = ctx;
   const app = PHONE_APPS.find((x) => x.id === appId) || PHONE_APPS[0];
   const phoneTheme = Object.hasOwn(PHONE_THEMES, s.phoneTheme) ? s.phoneTheme : "lavender";
-  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "liquid";
+  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "frosted";
+  const customStyle = buildThemeStyle(phoneTheme, s.phoneCustomColor || "");
   const prefs = s.phonePrefs || {
     multiBubble: true,
     showThought: false,
@@ -320,9 +359,23 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
   const isAdmin = s.human?.id === "000000";
   const [mailTab, setMailTab] = useState("system");
   const [previewPhoto, setPreviewPhoto] = useState(null);
+  const [customHex, setCustomHex] = useState(s.phoneCustomColor || "#c9b8e8");
 
   const togglePref = (key) =>
     patch({ phonePrefs: { ...prefs, [key]: !prefs[key] } });
+
+  async function handleAvatarPick(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const avatar = await readAvatarFile(f);
+      patch({ human: { ...s.human, avatar } });
+      tell?.("头像已更新");
+    } catch (err) {
+      tell?.(err.message || "头像更新失败");
+    }
+  }
 
   const removePhoto = (photoId) => {
     patch({ album: (s.album || []).filter((p) => p.id !== photoId) });
@@ -331,7 +384,10 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
   };
 
   return (
-    <main className={`hgPhone phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+    <main
+      className={`hgPhone phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
+      style={customStyle}
+    >
       <div className="hgPhoneAmbient" aria-hidden="true">
         <span className="hgOrb orb1" />
         <span className="hgOrb orb2" />
@@ -360,21 +416,93 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
 
         {appId === "dress" && (
           <div className="hgShellSettings">
-            <small>主题色系（默认薰衣草）</small>
-            <div className="hgThemeGrid">
-              {Object.entries(PHONE_THEMES).map(([key, meta]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={"hgGlassBtn" + (phoneTheme === key ? " on" : "")}
-                  onClick={() => patch({ phoneTheme: key })}
-                >
-                  <i className="hgSwatch" style={{ background: meta.tint }} />
-                  <span>{meta.name}</span>
-                </button>
-              ))}
+            <small>我的头像</small>
+            <div className="hgDressAvatarCard">
+              <div className="hgDressAvatarPreview">
+                {s.human?.avatar ? (
+                  <img src={s.human.avatar} alt="我的头像" />
+                ) : (
+                  <Avatar look={s.human.look} src={s.human.avatar || ""} />
+                )}
+              </div>
+              <div className="hgDressAvatarBtns">
+                <label className="hgGlassBtn hgImgPickBtn">
+                  上传头像
+                  <input type="file" accept="image/*" onChange={handleAvatarPick} />
+                </label>
+                {s.human?.avatar && (
+                  <button
+                    type="button"
+                    className="hgGlassBtn"
+                    onClick={() => {
+                      patch({ human: { ...s.human, avatar: "" } });
+                      tell?.("已恢复默认头像");
+                    }}
+                  >
+                    清除
+                  </button>
+                )}
+              </div>
             </div>
-            <small>主题质感</small>
+
+            <small>主题颜色（影响全局，默认淡紫色）</small>
+            <div className="hgThemeGridFive">
+              {Object.entries(PHONE_THEMES).map(([key, meta]) => {
+                const active = !s.phoneCustomColor && phoneTheme === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={"hgGlassBtn hgThemePresetBtn" + (active ? " on" : "")}
+                    onClick={() => patch({ phoneTheme: key, phoneCustomColor: "" })}
+                  >
+                    <i className="hgSwatch" style={{ background: meta.tint }} />
+                    <span>{meta.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <small>自定义色卡</small>
+            <div className="hgCustomColorRow">
+              <input
+                type="color"
+                className="hgColorNative"
+                aria-label="选择自定义主题颜色"
+                value={isHex(customHex) ? customHex : "#c9b8e8"}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomHex(val);
+                  patch({ phoneCustomColor: val });
+                }}
+              />
+              <input
+                type="text"
+                className="hgSettingInput hgHexInput"
+                maxLength={7}
+                placeholder="#c9b8e8"
+                value={customHex}
+                onChange={(e) => {
+                  const val = e.target.value.trim();
+                  setCustomHex(val);
+                  if (isHex(val)) patch({ phoneCustomColor: val });
+                }}
+              />
+              {s.phoneCustomColor && (
+                <button
+                  type="button"
+                  className="hgGlassBtn hgMiniChatBtn"
+                  onClick={() => {
+                    setCustomHex("#c9b8e8");
+                    patch({ phoneTheme: "lavender", phoneCustomColor: "" });
+                  }}
+                >
+                  恢复淡紫
+                </button>
+              )}
+            </div>
+
+            <small>主题质感（默认毛玻璃）</small>
             <div className="hgThemeGrid">
               {Object.entries(PHONE_MATERIALS).map(([key, label]) => (
                 <button
@@ -387,6 +515,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
                 </button>
               ))}
             </div>
+
             <small>聊天显示偏好</small>
             <div className="hgPrefList">
               {[
@@ -405,13 +534,6 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
                 </label>
               ))}
             </div>
-            <button
-              type="button"
-              className="hgGlassBtn full"
-              onClick={() => setPage("dress")}
-            >
-              去小人换装工坊
-            </button>
           </div>
         )}
 

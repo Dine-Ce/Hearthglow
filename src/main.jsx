@@ -19,7 +19,9 @@ import {
   exportSave,
   KEY,
   THEMES,
-  work,
+  PHONE_THEMES,
+  PHONE_MATERIALS,
+  buildThemeStyle,
   complete,
   nextCottageId,
   nextBotId,
@@ -695,8 +697,15 @@ function App() {
       />
     ),
   };
+  const globalTheme = Object.hasOwn(PHONE_THEMES, s.phoneTheme) ? s.phoneTheme : "lavender";
+  const globalMat = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "frosted";
+  const globalThemeStyle = buildThemeStyle(globalTheme, s.phoneCustomColor || "");
+  const rootTheme = s.phoneCustomColor ? "custom" : globalTheme;
   return (
-    <div className={"app " + s.theme}>
+    <div
+      className={`app ${s.theme} phone-theme-${rootTheme} phone-mat-${globalMat}`}
+      style={globalThemeStyle}
+    >
       {storageError && (
         <div className="warning storage">本机保存失败，请去存档页手动导出</div>
       )}

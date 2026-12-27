@@ -218,9 +218,9 @@ export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false
 }
 export function Companion({ ctx }) {
   const { a, editA } = ctx;
-  const cottageId = /^sweetie_\d{8}$/.test(a.cottageId || "")
+  const cottageId = /^sweetie_\d{6,8}$/.test(a.cottageId || "")
     ? a.cottageId
-    : "sweetie_00000000";
+    : "sweetie_000000";
   const botId = /^H_\d{6}$/.test(a.botId || "") ? a.botId : "H_000000";
   return (
     <div className="stack">

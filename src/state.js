@@ -7,15 +7,76 @@ export const THEMES = {
 export const PHONE_THEMES = {
   lavender: { name: "薰衣草", tint: "#c9b8e8", accent: "#6d569e", glow: "#e9dfff" },
   mist: { name: "冰雾蓝", tint: "#b7d2eb", accent: "#496f96", glow: "#e0efff" },
-  rose: { name: "干枯玫瑰", tint: "#e6bfd0", accent: "#8d4f6a", glow: "#fae6ee" },
+  rose: { name: "干枯玫", tint: "#e6bfd0", accent: "#8d4f6a", glow: "#fae6ee" },
   cream: { name: "奶油白", tint: "#efe3cf", accent: "#7f664b", glow: "#fff7e8" },
   sage: { name: "鼠尾草", tint: "#bdd8c6", accent: "#46725c", glow: "#e4f3e8" },
 };
 export const PHONE_MATERIALS = {
-  liquid: "液态玻璃",
   frosted: "毛玻璃",
+  liquid: "液态玻璃",
   solid: "普通色块",
 };
+function hexToRgb(hex) {
+  const clean = String(hex || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+function mixHex(hex, targetHex, ratio) {
+  const a = hexToRgb(hex);
+  const b = hexToRgb(targetHex);
+  if (!a || !b) return hex;
+  const m = (x, y) => Math.round(x + (y - x) * ratio);
+  const to2 = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0");
+  return `#${to2(m(a.r, b.r))}${to2(m(a.g, b.g))}${to2(m(a.b, b.b))}`;
+}
+export function buildThemeStyle(phoneTheme = "lavender", customColor = "") {
+  const color = isHex(customColor)
+    ? customColor
+    : PHONE_THEMES[phoneTheme]?.tint || PHONE_THEMES.lavender.tint;
+  const rgb = hexToRgb(color);
+  const accent = mixHex(color, "#2f2442", 0.42);
+  const ink = mixHex(color, "#1f182c", 0.72);
+  const sub = mixHex(color, "#3f3552", 0.52);
+  const bgA = mixHex(color, "#ffffff", 0.78);
+  const bgB = mixHex(color, "#ffffff", 0.58);
+  const bgC = mixHex(color, "#ffffff", 0.88);
+  const line = mixHex(color, "#ffffff", 0.45);
+  const soft = mixHex(color, "#ffffff", 0.68);
+  const ar = hexToRgb(accent);
+  return {
+    "--pg-bg-a": bgA,
+    "--pg-bg-b": bgB,
+    "--pg-bg-c": bgC,
+    "--pg-orb-1": `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`,
+    "--pg-orb-2": `rgba(${Math.min(255, rgb.r + 24)}, ${Math.min(255, rgb.g + 16)}, ${Math.min(255, rgb.b + 28)}, 0.6)`,
+    "--pg-orb-3": `rgba(${Math.max(0, rgb.r - 12)}, ${Math.min(255, rgb.g + 12)}, ${Math.min(255, rgb.b + 20)}, 0.42)`,
+    "--pg-ink": ink,
+    "--pg-sub": sub,
+    "--pg-accent": accent,
+    "--pg-glass": `rgba(255, 255, 255, ${Math.min(0.52, 0.22 + (1 - (rgb.r + rgb.g + rgb.b) / 765) * 0.25)})`,
+    "--pg-glass-strong": "rgba(255, 255, 255, 0.5)",
+    "--pg-border-hi": "rgba(255, 255, 255, 0.82)",
+    "--pg-border-lo": `rgba(${ar.r}, ${ar.g}, ${ar.b}, 0.24)`,
+    "--pg-shadow": `rgba(${ar.r}, ${ar.g}, ${ar.b}, 0.16)`,
+    "--global-dot": `rgba(${ar.r}, ${ar.g}, ${ar.b}, 0.11)`,
+    "--bg": bgC,
+    "--card": "#ffffffd8",
+    "--soft": soft,
+    "--line": line,
+    "--ink": ink,
+    "--faint": sub,
+    "--accent": accent,
+    "--btn": accent,
+    "--door": mixHex(color, "#d0eadb", 0.58),
+    "--wall": mixHex(color, "#ffffff", 0.66),
+    "--roof": mixHex(color, "#ffffff", 0.34),
+    "--glow": mixHex(color, "#ffffff", 0.72),
+  };
+}
 export const PHONE_APPS = [
   { id: "messages", name: "信息", desc: "消息列表 · 通讯录 · 朋友圈" },
   { id: "call", name: "电话", desc: "主动呼出 · 小机来电 · 通话记录" },
@@ -62,8 +123,18 @@ export const HOUSE_STYLES = [
   { id: "house_3", name: "原木露台别墅", price: 200 },
 ];
 export const VISIT = {
+  sweetie_000001: {
+    id: "sweetie_000001",
+    name: "栗子的小院",
+    houseStyle: "house_2",
+    streetName: "栗子的街区",
+    furniture: [
+      { id: "plant", x: 28, y: 72 },
+      { id: "lamp", x: 70, y: 68 },
+    ],
+  },
   sweetie_00000001: {
-    id: "sweetie_00000001",
+    id: "sweetie_000001",
     name: "栗子的小院",
     houseStyle: "house_2",
     streetName: "栗子的街区",
@@ -73,7 +144,7 @@ export const VISIT = {
     ],
   },
   GLOW27: {
-    id: "sweetie_00000001",
+    id: "sweetie_000001",
     name: "栗子的小院",
     houseStyle: "house_2",
     streetName: "栗子的街区",
@@ -107,11 +178,11 @@ export const freshLook = (library = "female") => ({
 });
 export function nextCottageId(assistants = []) {
   const used = new Set(
-    assistants.map((x) => x?.cottageId).filter((id) => /^sweetie_\d{8}$/.test(id)),
+    assistants.map((x) => x?.cottageId).filter((id) => /^sweetie_\d{6,8}$/.test(id)),
   );
   let i = 0;
-  while (used.has(`sweetie_${String(i).padStart(8, "0")}`)) i++;
-  return `sweetie_${String(i).padStart(8, "0")}`;
+  while (used.has(`sweetie_${String(i).padStart(6, "0")}`)) i++;
+  return `sweetie_${String(i).padStart(6, "0")}`;
 }
 export function nextBotId(assistants = []) {
   const used = new Set(
@@ -161,7 +232,7 @@ export function fresh() {
     assistants: [
       {
         id: "01",
-        cottageId: "sweetie_00000000",
+        cottageId: "sweetie_000000",
         botId: "H_000000",
         name: "",
         prompt: "",
@@ -182,7 +253,8 @@ export function fresh() {
     regex: "",
     theme: "honey",
     phoneTheme: "lavender",
-    phoneMaterial: "liquid",
+    phoneCustomColor: "",
+    phoneMaterial: "frosted",
     phonePrefs: {
       multiBubble: true,
       showThought: false,
@@ -262,9 +334,9 @@ export function importSave(raw) {
     while (seen.has(id)) id += "x";
     seen.add(id);
     const rawCottage = str(a.cottageId, 24);
-    const cottageId = /^sweetie_\d{8}$/.test(rawCottage)
-      ? rawCottage
-      : `sweetie_${String(i).padStart(8, "0")}`;
+    const cottageId = /^sweetie_\d{6,8}$/.test(rawCottage)
+      ? (rawCottage.startsWith("sweetie_0000000") ? rawCottage.replace("sweetie_00", "sweetie_") : rawCottage)
+      : `sweetie_${String(i).padStart(6, "0")}`;
     const rawBotId = str(a.botId, 16);
     const botId = /^H_\d{6}$/.test(rawBotId)
       ? rawBotId
@@ -345,7 +417,8 @@ export function importSave(raw) {
   s.regex = str(raw.regex);
   s.theme = Object.hasOwn(THEMES, raw.theme) ? raw.theme : "honey";
   s.phoneTheme = Object.hasOwn(PHONE_THEMES, raw.phoneTheme) ? raw.phoneTheme : "lavender";
-  s.phoneMaterial = Object.hasOwn(PHONE_MATERIALS, raw.phoneMaterial) ? raw.phoneMaterial : "liquid";
+  s.phoneCustomColor = isHex(raw.phoneCustomColor) ? raw.phoneCustomColor : "";
+  s.phoneMaterial = Object.hasOwn(PHONE_MATERIALS, raw.phoneMaterial) ? raw.phoneMaterial : "frosted";
   const pp = obj(raw.phonePrefs);
   s.phonePrefs = {
     multiBubble: pp.multiBubble !== false,

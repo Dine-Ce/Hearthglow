@@ -9,11 +9,11 @@ import { LIB, PARTS, freshLook } from "./state.js";
 // 发型素材：下标与 LIB.hair 的编号一一对应，null = 素体（不戴发型）
 export const HAIR_IMG = [null, hairCreamFull];
 
-export function Avatar({ look, className = "" }) {
+export function Avatar({ look, className = "", src = "" }) {
   const hair = HAIR_IMG[look?.parts?.hair?.id] || null;
   return (
     <span className={"avatar " + className} aria-hidden="true">
-      <img src={hair || baseImg} alt="" draggable="false" />
+      <img src={src || hair || baseImg} alt="" draggable="false" />
     </span>
   );
 }
