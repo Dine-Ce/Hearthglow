@@ -762,7 +762,7 @@ export function Town({ ctx }) {
                   style={{ "--walk-dur": `${meWalk.dur}s` }}
                   header={myNameNode}
                 >
-                  <Avatar look={s.human.look} src={s.human.avatar || ""} />
+                  <Avatar look={s.human.look} />
                 </Drag>
                 {!visiting && (
                   <Drag
@@ -854,7 +854,7 @@ export function Town({ ctx }) {
                 style={{ "--walk-dur": `${meWalk.dur}s` }}
                 header={myNameNode}
               >
-                <Avatar look={s.human.look} src={s.human.avatar || ""} />
+                <Avatar look={s.human.look} />
               </Drag>
               <Drag
                 pos={bot}
