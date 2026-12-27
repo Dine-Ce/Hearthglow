@@ -195,18 +195,41 @@ function Rooms({ ctx }) {
   );
 }
 function Diary({ ctx }) {
-  const { s, tell, setPanel } = ctx;
+  const { s, patch, tell, setPanel } = ctx;
   const [pin, P] = useState(""),
     [opened, O] = useState(!s.diaryPin);
+  const diaries = s.diaries || [];
   return (
     <div className="stack">
       {opened ? (
         <>
-          <p>夹着一张还没写完的纸条</p>
-          <blockquote>
-            今天终于把门牌挂上了。回来时，看见窗户里亮着灯。
-          </blockquote>
-          <small>本地互动样稿 · 还未接入自动生成</small>
+          {!diaries.length ? (
+            <>
+              <p>夹着一张还没写完的纸条</p>
+              <blockquote>
+                今天终于把门牌挂上了。回来时，看见窗户里亮着灯。
+              </blockquote>
+              <small>和小手机里的日记本同步 · 写过的新日记会出现在这里</small>
+            </>
+          ) : (
+            diaries.map((d) => (
+              <div className="note" key={d.id}>
+                <div className="row spread">
+                  <b>{d.title || d.authorName || "日记"}</b>
+                  <button
+                    type="button"
+                    className="quiet"
+                    onClick={() =>
+                      patch({ diaries: diaries.filter((x) => x.id !== d.id) })
+                    }
+                  >
+                    删除
+                  </button>
+                </div>
+                <p>{d.content}</p>
+              </div>
+            ))
+          )}
           <button
             onClick={() => {
               setPanel(null);

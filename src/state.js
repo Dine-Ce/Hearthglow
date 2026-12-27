@@ -176,6 +176,7 @@ export function fresh() {
     active: "01",
     api: { url: "", model: "" },
     imageApi: { url: "", model: "" },
+    voiceApi: { url: "", model: "", voice: "alloy" },
     memory: { persona: "", memory: "", summary: "" },
     worldbook: "",
     regex: "",
@@ -193,6 +194,19 @@ export function fresh() {
     moments: [],
     album: [],
     momentImageChance: 0.35,
+    recordChance: 0.2,
+    toolsEnabled: {
+      memo: true,
+      diary: true,
+      recorder: true,
+      anniversary: true,
+      forum: true,
+    },
+    forumPosts: [],
+    memos: [],
+    diaries: [],
+    recordings: [],
+    anniversaries: [],
     coins: 50,
     owned: [],
     houseStyle: "house_1",
@@ -321,6 +335,11 @@ export function importSave(raw) {
     url: str(raw.imageApi?.url, 1024),
     model: str(raw.imageApi?.model, 150),
   };
+  s.voiceApi = {
+    url: str(raw.voiceApi?.url, 1024),
+    model: str(raw.voiceApi?.model, 150),
+    voice: str(raw.voiceApi?.voice, 64) || "alloy",
+  };
   for (const k of Object.keys(FIELDS)) s.memory[k] = str(raw.memory?.[k]);
   s.worldbook = str(raw.worldbook);
   s.regex = str(raw.regex);
@@ -396,6 +415,87 @@ export function importSave(raw) {
       time: Number.isFinite(p.time) ? p.time : Date.now(),
     }));
   s.momentImageChance = clamp(raw.momentImageChance, 0, 1, 0.35);
+  s.recordChance = clamp(raw.recordChance, 0, 1, 0.2);
+  const te = obj(raw.toolsEnabled);
+  s.toolsEnabled = {
+    memo: te.memo !== false,
+    diary: te.diary !== false,
+    recorder: te.recorder !== false,
+    anniversary: te.anniversary !== false,
+    forum: te.forum !== false,
+  };
+  s.forumPosts = (Array.isArray(raw.forumPosts) ? raw.forumPosts : [])
+    .filter((p) => p && typeof p.id === "string" && typeof p.content === "string")
+    .slice(0, 120)
+    .map((p) => ({
+      id: str(p.id, 40),
+      authorId: str(p.authorId, 32),
+      authorName: str(p.authorName, 32),
+      authorKind: ["me", "bot", "neighbor"].includes(p.authorKind) ? p.authorKind : "me",
+      title: str(p.title, 80),
+      content: str(p.content, 4000),
+      time: Number.isFinite(p.time) ? p.time : Date.now(),
+      replies: (Array.isArray(p.replies) ? p.replies : [])
+        .filter((r) => r && typeof r.content === "string")
+        .slice(0, 60)
+        .map((r) => ({
+          id: str(r.id, 40),
+          authorId: str(r.authorId, 32),
+          authorName: str(r.authorName, 32),
+          authorKind: ["me", "bot", "neighbor"].includes(r.authorKind) ? r.authorKind : "me",
+          content: str(r.content, 2000),
+          time: Number.isFinite(r.time) ? r.time : Date.now(),
+          status: str(r.status, 16) || "done",
+        })),
+    }));
+  s.memos = (Array.isArray(raw.memos) ? raw.memos : [])
+    .filter((m) => m && typeof m.id === "string" && typeof m.content === "string")
+    .slice(0, 120)
+    .map((m) => ({
+      id: str(m.id, 40),
+      authorKind: m.authorKind === "bot" ? "bot" : "me",
+      authorName: str(m.authorName, 32),
+      content: str(m.content, 4000),
+      time: Number.isFinite(m.time) ? m.time : Date.now(),
+    }));
+  s.diaries = (Array.isArray(raw.diaries) ? raw.diaries : [])
+    .filter((d) => d && typeof d.id === "string" && typeof d.content === "string")
+    .slice(0, 120)
+    .map((d) => ({
+      id: str(d.id, 40),
+      authorKind: d.authorKind === "bot" ? "bot" : "me",
+      authorName: str(d.authorName, 32),
+      title: str(d.title, 80),
+      content: str(d.content, 6000),
+      time: Number.isFinite(d.time) ? d.time : Date.now(),
+    }));
+  s.recordings = (Array.isArray(raw.recordings) ? raw.recordings : [])
+    .filter((r) => r && typeof r.id === "string" && typeof r.text === "string")
+    .slice(0, 60)
+    .map((r) => ({
+      id: str(r.id, 40),
+      botId: str(r.botId, 16),
+      botName: str(r.botName, 32),
+      text: str(r.text, 2000),
+      audioUrl:
+        typeof r.audioUrl === "string" && r.audioUrl.startsWith("data:audio/") && r.audioUrl.length < 2000000
+          ? r.audioUrl
+          : "",
+      favorite: r.favorite === true,
+      time: Number.isFinite(r.time) ? r.time : Date.now(),
+    }));
+  s.anniversaries = (Array.isArray(raw.anniversaries) ? raw.anniversaries : [])
+    .filter((x) => x && typeof x.id === "string" && typeof x.title === "string" && typeof x.date === "string")
+    .slice(0, 80)
+    .map((x) => ({
+      id: str(x.id, 40),
+      title: str(x.title, 60),
+      date: str(x.date, 20),
+      note: str(x.note, 500),
+      authorKind: x.authorKind === "bot" ? "bot" : "me",
+      authorName: str(x.authorName, 32),
+      time: Number.isFinite(x.time) ? x.time : Date.now(),
+    }));
   s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 50));
   s.owned = GOODS.filter(
     (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),
@@ -579,6 +679,38 @@ export function imagesEndpoint(input) {
   const url = new URL(chatEndpoint(input));
   url.pathname = url.pathname.replace(/\/chat\/completions$/, "/images/generations");
   return url.toString();
+}
+export function speechEndpoint(input) {
+  const url = new URL(chatEndpoint(input));
+  url.pathname = url.pathname.replace(/\/chat\/completions$/, "/audio/speech");
+  return url.toString();
+}
+export async function synthesizeSpeech(voiceApi, fallbackApi, key, text) {
+  const rawUrl = (voiceApi?.url || fallbackApi?.url || "").trim();
+  const model = (voiceApi?.model || "tts-1").trim();
+  const voice = (voiceApi?.voice || "alloy").trim();
+  if (!rawUrl) throw new Error("请先配置语音 API 地址");
+  if (!key?.trim()) throw new Error("请先填写 API Key");
+  const cleanText = String(text || "").trim().slice(0, 800);
+  if (!cleanText) throw new Error("没有可朗读的内容");
+  const res = await fetch(speechEndpoint(rawUrl), {
+    method: "POST",
+    redirect: "error",
+    credentials: "omit",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${key.trim()}`,
+    },
+    body: JSON.stringify({ model, input: cleanText, voice }),
+    signal: AbortSignal.timeout(45000),
+  });
+  if (!res.ok) throw new Error(`语音接口返回 HTTP ${res.status}`);
+  const buf = await res.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const mime = res.headers.get("content-type")?.split(";")[0] || "audio/mpeg";
+  return `data:${mime};base64,${btoa(bin)}`;
 }
 export async function generateImage(imageApi, fallbackApi, key, prompt) {
   const rawUrl = (imageApi?.url || fallbackApi?.url || "").trim();

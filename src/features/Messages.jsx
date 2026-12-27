@@ -6,6 +6,7 @@ import {
   PHONE_MATERIALS,
   complete,
   generateImage,
+  synthesizeSpeech,
   describeLook,
   freshLook,
   nextBotId,
@@ -41,6 +42,10 @@ function splitBubbles(text) {
 function parseBotReply(raw) {
   let quote = null;
   let imagePrompt = "";
+  let memo = "";
+  let diary = null;
+  let recordText = "";
+  let anniversary = null;
   let text = String(raw || "").trim();
   const m = text.match(/^\[\[QUOTE:([^\]]{1,160})\]\]\s*/);
   if (m) {
@@ -52,7 +57,34 @@ function parseBotReply(raw) {
     imagePrompt = imgMatch[1].trim();
     text = text.replace(imgMatch[0], "").trim();
   }
-  return { text, quote, imagePrompt };
+  const memoMatch = text.match(/\[\[MEMO:([^\]]{1,1000})\]\]/);
+  if (memoMatch) {
+    memo = memoMatch[1].trim();
+    text = text.replace(memoMatch[0], "").trim();
+  }
+  const diaryMatch = text.match(/\[\[DIARY:([^\]]{1,2000})\]\]/);
+  if (diaryMatch) {
+    const rawD = diaryMatch[1].trim();
+    const bar = rawD.indexOf("|");
+    diary = bar > 0
+      ? { title: rawD.slice(0, bar).trim(), content: rawD.slice(bar + 1).trim() }
+      : { title: "", content: rawD };
+    text = text.replace(diaryMatch[0], "").trim();
+  }
+  const recMatch = text.match(/\[\[RECORD:([^\]]{1,600})\]\]/);
+  if (recMatch) {
+    recordText = recMatch[1].trim();
+    text = text.replace(recMatch[0], "").trim();
+  }
+  const annMatch = text.match(/\[\[ANNIVERSARY:([^\]]{1,400})\]\]/);
+  if (annMatch) {
+    const parts = annMatch[1].split("|").map((x) => x.trim());
+    if (parts[0] && parts[1]) {
+      anniversary = { date: parts[0], title: parts[1], note: parts[2] || "" };
+    }
+    text = text.replace(annMatch[0], "").trim();
+  }
+  return { text, quote, imagePrompt, memo, diary, recordText, anniversary };
 }
 
 function extractHtmlBlocks(content) {
@@ -135,6 +167,27 @@ function buildSystemPrompt(s, a, includeMood) {
   if (prefs.multiBubble !== false) {
     blocks.push(
       "回复习惯：像发微信一样用自然短句，1~5句，每句之间空一行，句尾不要加句号，不要写括号动作。",
+    );
+  }
+  const te = s.toolsEnabled || {};
+  if (te.memo !== false) {
+    blocks.push(
+      "如需记一条备忘录，可在回复里加 [[MEMO:内容]]。硬性要求：禁止使用全知视角，只写你自己看到的、想到的和你的真实想法。",
+    );
+  }
+  if (te.diary !== false) {
+    blocks.push(
+      "在情绪波动较高或情感浓度较高的时候，你可以悄悄写一篇日记 [[DIARY:标题|正文]]。硬性要求：以第一视角、以为对方绝不会看、自己藏得很好的私房心事口吻写，禁止使用全知视角，绝不要在回复里提醒对方你写了日记。",
+    );
+  }
+  if (te.recorder !== false) {
+    blocks.push(
+      "想给对方留一段语音录音时，可在回复里加 [[RECORD:想说的台词]]（不要每句都加，偶尔留一段就行）。",
+    );
+  }
+  if (te.anniversary !== false) {
+    blocks.push(
+      "如需记录重要纪念日，可在回复里加 [[ANNIVERSARY:YYYY-MM-DD|标题|备注]]。",
     );
   }
   blocks.push(
@@ -419,6 +472,69 @@ export function MessagesApp({ ctx, onBack }) {
     );
     if (includeMood) markMoodSeen(botKey);
     const parsed = parseBotReply(res.content);
+    const te = s.toolsEnabled || {};
+    const patchUpdates = {};
+    if (parsed.memo && te.memo !== false) {
+      patchUpdates.memos = [
+        {
+          id: makeId("memo"),
+          authorKind: "bot",
+          authorName: botObj.name || "小机",
+          content: parsed.memo,
+          time: Date.now(),
+        },
+        ...(s.memos || []),
+      ].slice(0, 120);
+    }
+    // 写日记静默落盘，绝不弹提醒告诉玩家
+    if (parsed.diary?.content && te.diary !== false) {
+      patchUpdates.diaries = [
+        {
+          id: makeId("dy"),
+          authorKind: "bot",
+          authorName: botObj.name || "小机",
+          title: parsed.diary.title,
+          content: parsed.diary.content,
+          time: Date.now(),
+        },
+        ...(s.diaries || []),
+      ].slice(0, 120);
+    }
+    if (parsed.anniversary && te.anniversary !== false) {
+      patchUpdates.anniversaries = [
+        {
+          id: makeId("ann"),
+          title: parsed.anniversary.title,
+          date: parsed.anniversary.date,
+          note: parsed.anniversary.note,
+          authorKind: "bot",
+          authorName: botObj.name || "小机",
+          time: Date.now(),
+        },
+        ...(s.anniversaries || []),
+      ].slice(0, 80);
+    }
+    if (parsed.recordText && te.recorder !== false) {
+      let audioUrl = "";
+      try {
+        audioUrl = await synthesizeSpeech(s.voiceApi, s.api, secret, parsed.recordText);
+      } catch {
+        // 无语音接口时静默保留文字台词
+      }
+      patchUpdates.recordings = [
+        {
+          id: makeId("rec"),
+          botId: botObj.botId || "H_000000",
+          botName: botObj.name || "小机",
+          text: parsed.recordText,
+          audioUrl,
+          favorite: false,
+          time: Date.now(),
+        },
+        ...(s.recordings || []),
+      ].slice(0, 60);
+    }
+    if (Object.keys(patchUpdates).length) patch(patchUpdates);
     let generatedImg = "";
     if (parsed.imagePrompt) {
       try {

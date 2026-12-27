@@ -2,6 +2,13 @@ import React, { useEffect, useState } from "react";
 import { I } from "../art/Art.jsx";
 import { Avatar } from "../Avatar.jsx";
 import { PHONE_APPS, PHONE_THEMES, PHONE_MATERIALS } from "../state.js";
+import {
+  ForumModule,
+  MemoModule,
+  DiaryModule,
+  RecorderModule,
+  AnniversaryModule,
+} from "./PhoneModules.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -476,6 +483,12 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
           </div>
         )}
 
+        {appId === "forum" && <ForumModule ctx={ctx} />}
+        {appId === "memo" && <MemoModule ctx={ctx} />}
+        {appId === "diary" && <DiaryModule ctx={ctx} />}
+        {appId === "recorder" && <RecorderModule ctx={ctx} />}
+        {appId === "anniversary" && <AnniversaryModule ctx={ctx} />}
+
         {appId === "settings" && (
           <div className="hgShellSettings">
             <small>生图接口（留空默认复用聊天 API 地址）</small>
@@ -502,7 +515,29 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
               value={Math.round((s.momentImageChance ?? 0.35) * 100)}
               onChange={(e) => patch({ momentImageChance: Number(e.target.value) / 100 })}
             />
-            <small>后续在这里挂载：本地工具开关、默认模型、离开提醒（20/40/60/120 分钟）</small>
+            <small>语音接口（留空默认复用聊天 API 地址）</small>
+            <input
+              className="hgSettingInput"
+              placeholder={s.api?.url || "https://example.com/v1"}
+              value={s.voiceApi?.url || ""}
+              onChange={(e) => patch({ voiceApi: { ...(s.voiceApi || {}), url: e.target.value.trim() } })}
+            />
+            <input
+              className="hgSettingInput"
+              placeholder="语音模型（默认 tts-1）"
+              value={s.voiceApi?.model || ""}
+              onChange={(e) => patch({ voiceApi: { ...(s.voiceApi || {}), model: e.target.value.trim() } })}
+            />
+            <small>聊天时小机留录音概率：{Math.round((s.recordChance ?? 0.2) * 100)}%</small>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={Math.round((s.recordChance ?? 0.2) * 100)}
+              onChange={(e) => patch({ recordChance: Number(e.target.value) / 100 })}
+            />
+            <small>后续在这里挂载：其余本地工具开关、默认模型、离开提醒（20/40/60/120 分钟）</small>
             <button
               type="button"
               className="hgGlassBtn full"
@@ -521,7 +556,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
           </div>
         )}
 
-        {appId !== "album" && (
+        {!["album", "forum", "memo", "diary", "recorder", "anniversary"].includes(appId) && (
           <div className="hgShellNote">
             框架已就位，内部功能我们按板块慢慢接进来
           </div>
