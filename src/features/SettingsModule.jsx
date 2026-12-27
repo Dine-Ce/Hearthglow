@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { fetchModels, makeId } from "../state.js";
 import { Account } from "./Account.jsx";
+import { requestNativeNotifyPermission, cancelAwayNotifications } from "../lib/nativeNotify.js";
 
 const PROVIDER_KEYS_STORAGE = "hearthglow.provider_keys.v1";
 
@@ -176,20 +177,10 @@ export function SettingsModule({ ctx }) {
   }
 
   async function requestNotifyPermission() {
-    if (typeof Notification === "undefined") {
-      patch({ notifySettings: { ...ns, asked: true, enabled: true } });
-      tell?.("已开启应用内横幅提醒（当前环境无系统通知接口）");
-      return;
-    }
-    try {
-      const res = await Notification.requestPermission();
-      const granted = res === "granted";
-      patch({ notifySettings: { ...ns, asked: true, enabled: granted } });
-      tell?.(granted ? "通知权限已开启" : "已拒绝通知权限，提醒保持关闭");
-    } catch {
-      patch({ notifySettings: { ...ns, asked: true, enabled: true } });
-      tell?.("已开启应用内横幅提醒");
-    }
+    const granted = await requestNativeNotifyPermission();
+    patch({ notifySettings: { ...ns, asked: true, enabled: granted } });
+    if (!granted) cancelAwayNotifications();
+    tell?.(granted ? "通知权限已开启（退后台也会按档位提醒）" : "已拒绝通知权限，提醒保持关闭");
   }
 
   if (!section) {

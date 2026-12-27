@@ -15,6 +15,7 @@ import {
 } from "../state.js";
 import { Companion, Api, MemoryFields } from "./Forms.jsx";
 import { lookupIdentity } from "../supabase.js";
+import { webSearch, writeClipboardText, readClipboardText } from "../lib/tools.js";
 
 const EFFORT_LABELS = {
   default: "默认",
@@ -50,6 +51,9 @@ function parseBotReply(raw) {
   let anniversary = null;
   let mail = null;
   let callOpening = "";
+  let searchQuery = "";
+  let clipboardWrite = "";
+  let clipboardRead = false;
   let text = String(raw || "").trim();
   const m = text.match(/^\[\[QUOTE:([^\]]{1,160})\]\]\s*/);
   if (m) {
@@ -102,7 +106,21 @@ function parseBotReply(raw) {
     callOpening = callMatch[1].trim();
     text = text.replace(callMatch[0], "").trim();
   }
-  return { text, quote, imagePrompt, memo, diary, recordText, anniversary, mail, callOpening };
+  const searchMatch = text.match(/\[\[SEARCH:([^\]]{1,160})\]\]/);
+  if (searchMatch) {
+    searchQuery = searchMatch[1].trim();
+    text = text.replace(searchMatch[0], "").trim();
+  }
+  const clipWriteMatch = text.match(/\[\[CLIPBOARD:([^\]]{1,1000})\]\]/);
+  if (clipWriteMatch) {
+    clipboardWrite = clipWriteMatch[1].trim();
+    text = text.replace(clipWriteMatch[0], "").trim();
+  }
+  if (/\[\[READ_CLIPBOARD\]\]/.test(text)) {
+    clipboardRead = true;
+    text = text.replace(/\[\[READ_CLIPBOARD\]\]/g, "").trim();
+  }
+  return { text, quote, imagePrompt, memo, diary, recordText, anniversary, mail, callOpening, searchQuery, clipboardWrite, clipboardRead };
 }
 
 function extractHtmlBlocks(content) {
@@ -226,6 +244,16 @@ function buildSystemPrompt(s, a, includeMood) {
   if (te.call !== false) {
     blocks.push(
       "非常想直接听对方声音或突然想给对方打语音电话时，可在回复里加 [[CALL:接通后的第一句开场白]]（只在情绪到位时偶尔触发）。",
+    );
+  }
+  if (te.browser !== false) {
+    blocks.push(
+      "需要查询实时或外部知识时，可在回复里加 [[SEARCH:简短关键词]]，系统会自动联网搜索并把摘要补充到结果里。",
+    );
+  }
+  if (te.clipboard === true) {
+    blocks.push(
+      "想往对方手机剪贴板塞一张小纸条时，可在回复里加 [[CLIPBOARD:纸条内容]]；想读取剪贴板内容时可加 [[READ_CLIPBOARD]]。",
     );
   }
   blocks.push(
@@ -634,6 +662,29 @@ export function MessagesApp({ ctx, onBack }) {
       });
     }
 
+    const toolNotes = [];
+    if (parsed.searchQuery && te.browser !== false) {
+      try {
+        const sr = await webSearch(parsed.searchQuery);
+        if (sr.ok && sr.items?.length) {
+          const summary = sr.items.slice(0, 3).map((it) => `· ${it.title}：${it.snippet}`).join("\n");
+          toolNotes.push(`[联网搜索「${parsed.searchQuery}」]\n${summary}`);
+        } else {
+          toolNotes.push(`[联网搜索「${parsed.searchQuery}」] ${sr.error || "无结果"}`);
+        }
+      } catch {
+        toolNotes.push(`[联网搜索「${parsed.searchQuery}」] 搜索失败`);
+      }
+    }
+    if (parsed.clipboardWrite && te.clipboard === true) {
+      const ok = await writeClipboardText(parsed.clipboardWrite);
+      tell?.(ok ? "小机往你的剪贴板塞了张小纸条" : "写入剪贴板受阻（需系统授权）");
+    }
+    if (parsed.clipboardRead && te.clipboard === true) {
+      const clip = await readClipboardText();
+      toolNotes.push(clip ? `[已读取剪贴板] ${clip.slice(0, 160)}` : "[已读取剪贴板] 当前为空或未授权");
+    }
+
     let generatedImg = "";
     if (parsed.imagePrompt) {
       try {
@@ -648,10 +699,12 @@ export function MessagesApp({ ctx, onBack }) {
         tell?.(`小机想配图但失败了：${err.message}`);
       }
     }
+    const baseText = parsed.text || (generatedImg ? "给你画好了" : "");
+    const finalContent = [baseText, ...toolNotes].filter(Boolean).join("\n\n").slice(0, 12000);
     return {
       id: makeId("a"),
       role: "assistant",
-      content: (parsed.text || (generatedImg ? "给你画好了" : "")).slice(0, 12000),
+      content: finalContent,
       time: Date.now(),
       ...(generatedImg ? { image: generatedImg } : {}),
       ...(parsed.quote ? { quote: parsed.quote } : {}),

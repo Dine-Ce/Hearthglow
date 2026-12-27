@@ -34,6 +34,7 @@ import { Account, ResidentCardModal } from "./features/Account.jsx";
 import { DEFAULT_TRACKS } from "./features/MusicModule.jsx";
 import { AuthGate } from "./features/AuthGate.jsx";
 import { loadSession } from "./supabase.js";
+import { scheduleAwayNotifications, cancelAwayNotifications } from "./lib/nativeNotify.js";
 import "./style.css";
 const titles = {
   save: "小镇存档",
@@ -790,14 +791,22 @@ function App() {
       }
     };
     checkAwayNotify();
+    cancelAwayNotifications();
     const onVis = () => {
-      if (document.visibilityState === "visible") checkAwayNotify();
-      else {
+      if (document.visibilityState === "visible") {
+        cancelAwayNotifications();
+        checkAwayNotify();
+      } else {
         try {
           localStorage.setItem(LAST_KEY, String(Date.now()));
         } catch {
           // ignore
         }
+        scheduleAwayNotifications({
+          tiers: ns.tiers,
+          assistants: s.assistants,
+          fallbackName: a.name || "小机",
+        });
       }
     };
     document.addEventListener("visibilitychange", onVis);

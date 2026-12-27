@@ -98,6 +98,9 @@ MANIFEST_PATH = "android/app/src/main/AndroidManifest.xml"
 REQUIRED_PERMS = [
     "android.permission.INTERNET",
     "android.permission.POST_NOTIFICATIONS",
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.WAKE_LOCK",
     "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.RECORD_AUDIO",

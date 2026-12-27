@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { makeId } from "../state.js";
+import { parseLrc, getActiveLyricLine, fetchLyricsOnline } from "../lib/tools.js";
 
 // 内置预设的几首轻柔日系氛围小曲（免流量/离线白噪音兜底）
 export const DEFAULT_TRACKS = [
@@ -27,8 +28,12 @@ function formatTime(sec) {
 }
 
 export function MusicModule({ ctx }) {
-  const { tell, music } = ctx;
+  const { s, tell, music } = ctx;
   const [linkInput, setLinkInput] = useState("");
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [lrcInput, setLrcInput] = useState("");
+  const [lyricsMap, setLyricsMap] = useState({});
+  const [fetchingLrc, setFetchingLrc] = useState(false);
 
   if (!music) {
     return <div className="hgShellNote">全局播放器未初始化</div>;
@@ -52,6 +57,33 @@ export function MusicModule({ ctx }) {
     addTracks,
     removeTrack,
   } = music;
+
+  const listenOn = s?.toolsEnabled?.listenTogether !== false;
+  const rawLrc = currentTrack ? lyricsMap[currentTrack.id] || "" : "";
+  const parsedLrc = useMemo(() => parseLrc(rawLrc), [rawLrc]);
+  const activeLyric = useMemo(
+    () => getActiveLyricLine(parsedLrc, currentTime),
+    [parsedLrc, currentTime],
+  );
+
+  async function handleFetchLyrics() {
+    if (!currentTrack || fetchingLrc) return;
+    setFetchingLrc(true);
+    try {
+      const lrc = await fetchLyricsOnline(currentTrack.title, currentTrack.artist === "本地音频" ? "" : currentTrack.artist);
+      if (lrc) {
+        setLyricsMap((prev) => ({ ...prev, [currentTrack.id]: lrc }));
+        setLrcInput(lrc);
+        tell?.("已找到并加载歌词");
+      } else {
+        tell?.("未搜到现成歌词，可以手动粘贴 LRC");
+      }
+    } catch {
+      tell?.("歌词拉取失败，可手动粘贴");
+    } finally {
+      setFetchingLrc(false);
+    }
+  }
 
   function handleImportLocal(e) {
     const files = Array.from(e.target.files || []);
@@ -171,6 +203,56 @@ export function MusicModule({ ctx }) {
         >
           🎵 打开网易云音乐
         </button>
+        {listenOn && currentTrack && (
+          <div className="hgStack" style={{ width: "100%", marginTop: "10px", gap: "6px" }}>
+            <div className="hgModRow" style={{ justifyContent: "space-between", alignItems: "center" }}>
+              <small style={{ opacity: 0.9, fontWeight: 700, flex: 1, textAlign: "left" }}>
+                {activeLyric || (rawLrc ? "♪ 歌词已加载，播放中同步" : "♪ 一起听 · 暂未加载歌词")}
+              </small>
+              <button
+                type="button"
+                className="hgMiniDelBtn"
+                onClick={() => {
+                  setShowLyrics((v) => !v);
+                  setLrcInput(rawLrc);
+                }}
+              >
+                {showLyrics ? "收起歌词" : "歌词"}
+              </button>
+            </div>
+            {showLyrics && (
+              <div className="hgStack" style={{ gap: "6px", textAlign: "left" }}>
+                <div className="hgModRow">
+                  <button
+                    type="button"
+                    className="hgGlassBtn"
+                    disabled={fetchingLrc}
+                    onClick={handleFetchLyrics}
+                  >
+                    {fetchingLrc ? "搜索中…" : "自动匹配歌词"}
+                  </button>
+                  <button
+                    type="button"
+                    className="hgGlassBtn on"
+                    onClick={() => {
+                      setLyricsMap((prev) => ({ ...prev, [currentTrack.id]: lrcInput }));
+                      tell?.("歌词已保存");
+                    }}
+                  >
+                    保存 LRC
+                  </button>
+                </div>
+                <textarea
+                  className="hgSettingInput"
+                  rows={4}
+                  placeholder="粘贴 [00:12.34] 格式的 LRC 歌词…"
+                  value={lrcInput}
+                  onChange={(e) => setLrcInput(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 导入与外链 */}
