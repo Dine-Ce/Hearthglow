@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { I, Landscape } from "../art/Art.jsx";
 import { Avatar } from "../Avatar.jsx";
+import { lookupCottage } from "../supabase.js";
 import {
   GOODS,
   HOUSE_STYLES,
@@ -254,10 +255,10 @@ export function Town({ ctx }) {
   const minScale = street ? 0.42 : 0.52;
   const maxScale = 2.0;
 
-  const currentVisit = visitingTarget || VISIT.sweetie_00000001;
+  const currentVisit = visitingTarget || VISIT.sweetie_000001;
   const activeCottageId = visiting
     ? currentVisit.id
-    : a.cottageId || "sweetie_00000000";
+    : a.cottageId || "sweetie_000000";
   const activeHouseStyle = visiting
     ? currentVisit.houseStyle || "house_2"
     : s.houseStyle || "house_1";
@@ -695,7 +696,7 @@ export function Town({ ctx }) {
                   style={{ "--walk-dur": `${meWalk.dur}s` }}
                   header={myNameNode}
                 >
-                  <Avatar look={s.human.look} />
+                  <Avatar look={s.human.look} src={s.human.avatar || ""} />
                 </Drag>
                 {!visiting && (
                   <Drag
@@ -787,7 +788,7 @@ export function Town({ ctx }) {
                 style={{ "--walk-dur": `${meWalk.dur}s` }}
                 header={myNameNode}
               >
-                <Avatar look={s.human.look} />
+                <Avatar look={s.human.look} src={s.human.avatar || ""} />
               </Drag>
               <Drag
                 pos={bot}
@@ -1135,23 +1136,25 @@ export function Ledger({ s }) {
 }
 
 export function Visit({ ctx }) {
-  const [code, setCode] = useState("sweetie_00000001");
-  const { setPanel, setArea, tell, setVisitingTarget } = ctx;
+  const [code, setCode] = useState("sweetie_000001");
+  const [checking, setChecking] = useState(false);
+  const { setPanel, setArea, tell, setVisitingTarget, session } = ctx;
   return (
     <div className="stack">
-      <p>输入玩家的小屋编号前往拜访；从对方家里前往街区会进入 TA 的街区</p>
+      <p>输入已注册玩家的小屋编号前往拜访；未注册的小屋编号无法串门</p>
       <label>
         小屋 ID
         <input
           value={code}
-          placeholder="sweetie_00000001"
+          placeholder="sweetie_000001"
           onChange={(e) => setCode(e.target.value.trim())}
         />
       </label>
-      <small>示例编号：sweetie_00000001（栗子的小院）</small>
+      <small>示例编号：sweetie_000001（栗子的小院）</small>
       <button
         className="primary"
-        onClick={() => {
+        disabled={checking}
+        onClick={async () => {
           const key = code.trim();
           const preset = VISIT[key] || VISIT[key.toUpperCase()];
           if (preset) {
@@ -1160,22 +1163,34 @@ export function Visit({ ctx }) {
             setArea("visit");
             return;
           }
-          if (/^sweetie_\d{8}$/.test(key)) {
-            setVisitingTarget?.({
-              id: key,
-              name: `邻居 ${key.slice(-4)}`,
-              houseStyle: "house_3",
-              streetName: `${key.slice(-4)} 的街区`,
-              furniture: [{ id: "plant", x: 30, y: 70 }],
-            });
-            setPanel(null);
-            setArea("visit");
+          if (/^sweetie_\d{6,8}$/.test(key)) {
+            setChecking(true);
+            try {
+              const row = await lookupCottage(session, key);
+              if (!row) {
+                tell("小镇里还没找到这栋小屋，对方可能还没注册");
+                return;
+              }
+              setVisitingTarget?.({
+                id: row.cottage_id,
+                name: `居民 ${row.human_id} 的小院`,
+                houseStyle: "house_2",
+                streetName: `${row.human_id} 的街区`,
+                furniture: [{ id: "plant", x: 30, y: 70 }],
+              });
+              setPanel(null);
+              setArea("visit");
+            } catch (err) {
+              tell(err.message || "查询失败，请检查网络");
+            } finally {
+              setChecking(false);
+            }
             return;
           }
-          tell("请输入 sweetie_ 开头的 8 位小屋编号");
+          tell("请输入正确的 6 位小屋编号（格式 sweetie_000001）");
         }}
       >
-        去串门
+        {checking ? "寻找小屋中…" : "去串门"}
         <I n="next" />
       </button>
     </div>

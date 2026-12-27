@@ -4,6 +4,7 @@ import { Avatar } from "../Avatar.jsx";
 import {
   PHONE_THEMES,
   PHONE_MATERIALS,
+  buildThemeStyle,
   complete,
   generateImage,
   synthesizeSpeech,
@@ -13,6 +14,7 @@ import {
   nextCottageId,
 } from "../state.js";
 import { Companion, Api, MemoryFields } from "./Forms.jsx";
+import { lookupIdentity } from "../supabase.js";
 
 const EFFORT_LABELS = {
   default: "默认",
@@ -166,7 +168,12 @@ function buildSystemPrompt(s, a, includeMood) {
   }
   if (prefs.multiBubble !== false) {
     blocks.push(
-      "回复习惯：像发微信一样用自然短句，1~5句，每句之间空一行，句尾不要加句号，不要写括号动作。",
+      "【多气泡硬性要求】不显示末尾句号，每句话之间隔一行，禁止长篇大论，控制在1～5句（但主要还是看性格）。",
+    );
+  }
+  if (prefs.showThought) {
+    blocks.push(
+      "【思考过程硬性要求】思考过程必须使用第一人称视角（我），全中文，禁止出现“用户”“您”这一类冷冰冰的词语；写思考过程的时候，你不知道对方会看到。",
     );
   }
   const te = s.toolsEnabled || {};
@@ -230,9 +237,10 @@ function readImageAsDataUrl(file) {
 }
 
 export function MessagesApp({ ctx, onBack }) {
-  const { s, a, patch, editA, secret, tell, setPanel } = ctx;
+  const { s, a, patch, editA, secret, tell, setPanel, session } = ctx;
   const phoneTheme = Object.hasOwn(PHONE_THEMES, s.phoneTheme) ? s.phoneTheme : "lavender";
-  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "liquid";
+  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "frosted";
+  const customStyle = buildThemeStyle(phoneTheme, s.phoneCustomColor || "");
   const prefs = s.phonePrefs || {
     multiBubble: true,
     showThought: false,
@@ -268,6 +276,7 @@ export function MessagesApp({ ctx, onBack }) {
   const [searchId, setSearchId] = useState("");
   const [searchName, setSearchName] = useState("");
   const [searchKind, setSearchKind] = useState("bot"); // bot | player
+  const [searching, setSearching] = useState(false);
 
   // 朋友圈发帖表单
   const [momentText, setMomentText] = useState("");
@@ -305,12 +314,29 @@ export function MessagesApp({ ctx, onBack }) {
     tell?.(title ? `状态已更新：${title}` : "已清空状态");
   }
 
+  function deleteAssistant(targetId) {
+    if (s.assistants.length <= 1) {
+      tell?.("至少保留一只小机陪伴你哦");
+      return;
+    }
+    const target = s.assistants.find((x) => x.id === targetId);
+    if (!target) return;
+    const remaining = s.assistants.filter((x) => x.id !== targetId);
+    const nextActive = s.active === targetId ? remaining[0].id : s.active;
+    patch({
+      assistants: remaining,
+      active: nextActive,
+    });
+    setShowCardModal(false);
+    setView("tab");
+    tell?.(`已将 ${target.name || target.botId} 从小镇送出`);
+  }
   function addAssistantCard() {
     if (s.assistants.length >= 8) return tell?.("最多先建 8 个小机角色卡");
     let i = 2;
     while (s.assistants.some((x) => x.id === String(i).padStart(2, "0"))) i++;
     const id = String(i).padStart(2, "0");
-    const cottageId = nextCottageId(s.assistants);
+    const cottageId = a.cottageId || s.assistants[0]?.cottageId || "sweetie_000000";
     const botId = nextBotId(s.assistants);
     const nextBot = {
       id,
@@ -335,31 +361,44 @@ export function MessagesApp({ ctx, onBack }) {
     tell?.(`已新建角色卡 ${botId}`);
   }
 
-  function addContact(e) {
+  async function addContact(e) {
     e.preventDefault();
     const id = searchId.trim();
     if (!id) return tell?.("请先输入对方 ID");
     const isBot = searchKind === "bot";
-    if (isBot && !/^H_\d{6}$/.test(id) && !/^sweetie_\d{8}$/.test(id)) {
-      return tell?.("小机 ID 格式为 H_000000（或小屋号 sweetie_00000000）");
+    if (isBot && !/^H_\d{6}$/.test(id) && !/^sweetie_\d{6,8}$/.test(id)) {
+      return tell?.("小机 ID 格式为 H_000000（或小屋号 sweetie_000000）");
     }
-    if (!isBot && !/^\d{6}$/.test(id) && !/^sweetie_\d{8}$/.test(id)) {
-      return tell?.("玩家 ID 格式为 6 位数字（或小屋号 sweetie_00000000）");
+    if (!isBot && !/^\d{6}$/.test(id) && !/^sweetie_\d{6,8}$/.test(id)) {
+      return tell?.("玩家 ID 格式为 6 位数字（或小屋号 sweetie_000000）");
     }
     if ((s.contacts || []).some((c) => c.id === id)) {
       return tell?.("已经在通讯录里了");
     }
-    const next = {
-      id,
-      kind: isBot ? "bot" : "player",
-      name: searchName.trim() || (isBot ? `邻居小机 ${id.slice(-4)}` : `玩家 ${id.slice(-4)}`),
-      note: isBot ? "异步好友小机" : "异步好友玩家 · 不消耗 token",
-      messages: [],
-    };
-    patch({ contacts: [next, ...(s.contacts || [])] });
-    setSearchId("");
-    setSearchName("");
-    tell?.(`已加入通讯录：${next.name}`);
+
+    setSearching(true);
+    try {
+      const verified = await lookupIdentity(session, id, isBot ? "bot" : "player");
+      if (!verified) {
+        tell?.(isBot ? "小镇里没有找到这只小机，确认对方是否注册" : "小镇里没有找到这位居民，对方可能未注册");
+        return;
+      }
+      const next = {
+        id,
+        kind: isBot ? "bot" : "player",
+        name: searchName.trim() || (isBot ? `小机 ${id.slice(-4)}` : `居民 ${id.slice(-4)}`),
+        note: isBot ? `邻居小屋：${verified.cottage_id}` : `小屋：${verified.cottage_id} · 不耗 token`,
+        messages: [],
+      };
+      patch({ contacts: [next, ...(s.contacts || [])] });
+      setSearchId("");
+      setSearchName("");
+      tell?.(`已通过云端验证加入通讯录：${next.name}`);
+    } catch (err) {
+      tell?.(err.message || "查询失败，请检查网络");
+    } finally {
+      setSearching(false);
+    }
   }
 
   function sendContactMsg(e) {
@@ -486,7 +525,6 @@ export function MessagesApp({ ctx, onBack }) {
         ...(s.memos || []),
       ].slice(0, 120);
     }
-    // 写日记静默落盘，绝不弹提醒告诉玩家
     if (parsed.diary?.content && te.diary !== false) {
       patchUpdates.diaries = [
         {
@@ -519,7 +557,7 @@ export function MessagesApp({ ctx, onBack }) {
       try {
         audioUrl = await synthesizeSpeech(s.voiceApi, s.api, secret, parsed.recordText);
       } catch {
-        // 无语音接口时静默保留文字台词
+        // 未配置语音时仍保存一条文字录音
       }
       patchUpdates.recordings = [
         {
@@ -535,6 +573,7 @@ export function MessagesApp({ ctx, onBack }) {
       ].slice(0, 60);
     }
     if (Object.keys(patchUpdates).length) patch(patchUpdates);
+
     let generatedImg = "";
     if (parsed.imagePrompt) {
       try {
@@ -834,7 +873,10 @@ export function MessagesApp({ ctx, onBack }) {
   // ============ 1. 聊天窗口（小机） ============
   if (view === "botChat") {
     return (
-      <main className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+      <main
+        className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
+        style={customStyle}
+      >
         <div className="hgPhoneAmbient" aria-hidden="true">
           <span className="hgOrb orb1" />
           <span className="hgOrb orb2" />
@@ -1136,6 +1178,18 @@ export function MessagesApp({ ctx, onBack }) {
                   <I n="close" size={16} />
                 </button>
               </div>
+              {s.assistants.length > 1 && (
+                <div style={{ padding: "0 4px" }}>
+                  <button
+                    type="button"
+                    className="hgMiniDelBtn"
+                    style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                    onClick={() => deleteAssistant(a.id)}
+                  >
+                    删除这只小机（从角色卡注销）
+                  </button>
+                </div>
+              )}
               <div className="hgShellTabs">
                 {[
                   ["persona", "人设"],
@@ -1179,7 +1233,10 @@ export function MessagesApp({ ctx, onBack }) {
   // ============ 2. 异步私聊窗口（玩家 / 邻居小机） ============
   if (view === "contactChat" && activeContact) {
     return (
-      <main className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+      <main
+        className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
+        style={customStyle}
+      >
         <div className="hgPhoneAmbient" aria-hidden="true">
           <span className="hgOrb orb1" />
           <span className="hgOrb orb2" />
@@ -1235,7 +1292,10 @@ export function MessagesApp({ ctx, onBack }) {
 
   // ============ 3. 底部三栏（消息 / 通讯录 / 朋友圈） ============
   return (
-    <main className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+    <main
+      className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
+      style={customStyle}
+    >
       <div className="hgPhoneAmbient" aria-hidden="true">
         <span className="hgOrb orb1" />
         <span className="hgOrb orb2" />
@@ -1403,7 +1463,9 @@ export function MessagesApp({ ctx, onBack }) {
               value={searchName}
               onChange={(e) => setSearchName(e.target.value)}
             />
-            <button type="submit" className="hgGlassBtn on">加入通讯录</button>
+            <button type="submit" className="hgGlassBtn on" disabled={searching}>
+              {searching ? "云端核对中…" : "加入通讯录"}
+            </button>
           </form>
 
           <div className="hgConvList">
@@ -1414,8 +1476,30 @@ export function MessagesApp({ ctx, onBack }) {
                 </span>
                 <span className="hgConvMeta">
                   <b>{bot.name || "未命名小机"}</b>
-                  <small>{bot.botId || "H_000000"} · 自家小机</small>
+                  <small>{bot.botId || "H_000000"} · {bot.id === s.active ? "当前正聊" : "自家小机"}</small>
                 </span>
+                <div className="hgModMiniBtns">
+                  <button
+                    type="button"
+                    className={"hgGlassBtn hgMiniChatBtn" + (bot.id === s.active ? " on" : "")}
+                    onClick={() => {
+                      patch({ active: bot.id });
+                      setView("botChat");
+                    }}
+                  >
+                    {bot.id === s.active ? "正在聊" : "切换"}
+                  </button>
+                  {s.assistants.length > 1 && (
+                    <button
+                      type="button"
+                      className="hgMiniDelBtn"
+                      style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                      onClick={() => deleteAssistant(bot.id)}
+                    >
+                      删除
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
             {(s.contacts || []).map((c) => (

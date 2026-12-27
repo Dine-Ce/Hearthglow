@@ -195,7 +195,6 @@ export async function downloadCloudSave(session) {
   return Array.isArray(data) && data.length > 0 ? data[0] : null;
 }
 
-// 向云端发号器领取全服唯一的玩家 ID / 小屋 ID / 初始小机 ID
 export async function claimTownIdentity(session) {
   if (!session?.access_token || !session?.user?.id) {
     throw new Error("请先登录邮箱账号");
@@ -208,4 +207,39 @@ export async function claimTownIdentity(session) {
   const data = await parseJson(res);
   if (!res.ok) throw new Error(formatError(data, `领号失败 (${res.status})`));
   return data;
+}
+
+// 向云端校验小屋编号是否真实注册存在
+export async function lookupCottage(session, cottageId) {
+  const cleanId = String(cottageId || "").trim();
+  if (!cleanId) return null;
+  const token = session?.access_token || null;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/town_profiles?cottage_id=eq.${encodeURIComponent(cleanId)}&select=human_id,cottage_id,initial_bot_id&limit=1`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+    },
+  );
+  const data = await parseJson(res);
+  if (Array.isArray(data) && data.length > 0) return data[0];
+  return null;
+}
+
+// 向云端校验小机或玩家 ID 是否真实存在
+export async function lookupIdentity(session, id, kind = "bot") {
+  const cleanId = String(id || "").trim();
+  if (!cleanId) return null;
+  const token = session?.access_token || null;
+  const col = kind === "bot" ? "initial_bot_id" : "human_id";
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/town_profiles?${col}=eq.${encodeURIComponent(cleanId)}&select=human_id,cottage_id,initial_bot_id&limit=1`,
+    {
+      method: "GET",
+      headers: authHeaders(token),
+    },
+  );
+  const data = await parseJson(res);
+  if (Array.isArray(data) && data.length > 0) return data[0];
+  return null;
 }
