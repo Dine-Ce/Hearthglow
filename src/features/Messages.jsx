@@ -48,6 +48,8 @@ function parseBotReply(raw) {
   let diary = null;
   let recordText = "";
   let anniversary = null;
+  let mail = null;
+  let callOpening = "";
   let text = String(raw || "").trim();
   const m = text.match(/^\[\[QUOTE:([^\]]{1,160})\]\]\s*/);
   if (m) {
@@ -86,7 +88,21 @@ function parseBotReply(raw) {
     }
     text = text.replace(annMatch[0], "").trim();
   }
-  return { text, quote, imagePrompt, memo, diary, recordText, anniversary };
+  const mailMatch = text.match(/\[\[MAIL:([^\]]{1,2000})\]\]/);
+  if (mailMatch) {
+    const rawM = mailMatch[1].trim();
+    const bar = rawM.indexOf("|");
+    mail = bar > 0
+      ? { subject: rawM.slice(0, bar).trim(), content: rawM.slice(bar + 1).trim() }
+      : { subject: "", content: rawM };
+    text = text.replace(mailMatch[0], "").trim();
+  }
+  const callMatch = text.match(/\[\[CALL:([^\]]{1,400})\]\]/);
+  if (callMatch) {
+    callOpening = callMatch[1].trim();
+    text = text.replace(callMatch[0], "").trim();
+  }
+  return { text, quote, imagePrompt, memo, diary, recordText, anniversary, mail, callOpening };
 }
 
 function extractHtmlBlocks(content) {
@@ -123,29 +139,16 @@ function HtmlArtCard({ code, html, lang }) {
     <div className="hgHtmlCard">
       <div className="hgHtmlHead">
         <span>{lang === "svg" ? "SVG 画作" : "HTML 画作"}</span>
-        <div className="hgModMiniBtns">
-          <button
-            type="button"
-            className="hgGlassBtn hgMiniChatBtn"
-            onClick={() => {
-              setActiveContactId(c.id);
-              setView("contactChat");
-            }}
-          >
-            聊天
-          </button>
-          <button
-            type="button"
-            className="hgMiniDelBtn"
-            style={{ color: "#d94b4b", borderColor: "#e58282" }}
-            onClick={() => {
-              patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
-              tell?.(`已将 ${c.name} 从通讯录删除`);
-            }}
-          >
-            删除
-          </button>
-        </div>
+        <button
+          type="button"
+          className="hgMiniDelBtn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowCode((v) => !v);
+          }}
+        >
+          {showCode ? "看效果" : "看代码"}
+        </button>
       </div>
       {showCode ? (
         <pre className="hgHtmlCode" onClick={(e) => e.stopPropagation()}>{code}</pre>
@@ -208,6 +211,16 @@ function buildSystemPrompt(s, a, includeMood) {
   if (te.anniversary !== false) {
     blocks.push(
       "如需记录重要纪念日，可在回复里加 [[ANNIVERSARY:YYYY-MM-DD|标题|备注]]。",
+    );
+  }
+  if (te.mail !== false) {
+    blocks.push(
+      "想给对方寄一封正经或撒娇的小镇信件时，可在回复里加 [[MAIL:主题|信件正文]]（偶尔情绪到了再寄，不要每轮都寄）。",
+    );
+  }
+  if (te.call !== false) {
+    blocks.push(
+      "非常想直接听对方声音或突然想给对方打语音电话时，可在回复里加 [[CALL:接通后的第一句开场白]]（只在情绪到位时偶尔触发）。",
     );
   }
   blocks.push(
@@ -586,7 +599,34 @@ export function MessagesApp({ ctx, onBack }) {
         ...(s.recordings || []),
       ].slice(0, 60);
     }
+    if (parsed.mail?.content && te.mail !== false) {
+      patchUpdates.mails = [
+        {
+          id: makeId("mail"),
+          category: "bot",
+          fromId: botObj.botId || "H_000000",
+          fromName: botObj.name || "小机",
+          toId: String(s.human?.id || "000000").padStart(6, "0"),
+          toName: s.human?.name || "我",
+          subject: parsed.mail.subject || `${botObj.name || "小机"}的来信`,
+          content: parsed.mail.content,
+          time: Date.now(),
+          read: false,
+          replies: [],
+        },
+        ...(s.mails || []),
+      ].slice(0, 120);
+      tell?.(`信箱收到 ${botObj.name || "小机"} 的一封新信`);
+    }
     if (Object.keys(patchUpdates).length) patch(patchUpdates);
+    if (parsed.callOpening && te.call !== false) {
+      ctx.triggerIncomingCall?.({
+        botId: botObj.id,
+        botName: botObj.name || "小机",
+        look: botObj.look,
+        opening: parsed.callOpening,
+      });
+    }
 
     let generatedImg = "";
     if (parsed.imagePrompt) {

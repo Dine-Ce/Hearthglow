@@ -91,7 +91,7 @@ export const PHONE_APPS = [
   { id: "anniversary", name: "纪念日", desc: "把重要的日子圈起来" },
   { id: "mailbox", name: "信箱", desc: "系统信件 · 小机来信 · 邻居来信" },
   { id: "settings", name: "设置", desc: "本地工具、默认模型与离开提醒" },
-  { id: "wish", name: "许愿", desc: "提交想要的更新与反馈（直达 ID000000）" },
+  { id: "wish", name: "许愿", desc: "提交想要的更新与反馈（直达管理员）" },
 ];
 export const PARTS = {
   hair: "发型",
@@ -250,12 +250,18 @@ export function fresh() {
       recorder: true,
       anniversary: true,
       forum: true,
+      mail: true,
+      call: true,
     },
     forumPosts: [],
     memos: [],
     diaries: [],
     recordings: [],
     anniversaries: [],
+    mails: [],
+    wishes: [],
+    callLogs: [],
+    awayMinutes: 60,
     playlist: [],
     coins: 50,
     owned: [],
@@ -478,6 +484,8 @@ export function importSave(raw) {
     recorder: te.recorder !== false,
     anniversary: te.anniversary !== false,
     forum: te.forum !== false,
+    mail: te.mail !== false,
+    call: te.call !== false,
   };
   s.forumPosts = (Array.isArray(raw.forumPosts) ? raw.forumPosts : [])
     .filter((p) => p && typeof p.id === "string" && typeof p.content === "string")
@@ -579,6 +587,71 @@ export function importSave(raw) {
       authorName: str(x.authorName, 32),
       time: Number.isFinite(x.time) ? x.time : Date.now(),
     }));
+  s.mails = (Array.isArray(raw.mails) ? raw.mails : [])
+    .filter((m) => m && typeof m.id === "string" && typeof m.content === "string")
+    .slice(0, 120)
+    .map((m) => ({
+      id: str(m.id, 40),
+      category: ["system", "bot", "neighbor"].includes(m.category) ? m.category : "bot",
+      fromId: str(m.fromId, 32),
+      fromName: str(m.fromName, 32) || "小镇来信",
+      toId: str(m.toId, 32),
+      toName: str(m.toName, 32),
+      subject: str(m.subject, 80) || "无主题",
+      content: str(m.content, 6000),
+      time: Number.isFinite(m.time) ? m.time : Date.now(),
+      read: m.read === true,
+      replies: (Array.isArray(m.replies) ? m.replies : [])
+        .filter((r) => r && typeof r.content === "string")
+        .slice(0, 40)
+        .map((r) => ({
+          id: str(r.id, 40),
+          fromKind: ["me", "bot", "admin", "neighbor"].includes(r.fromKind) ? r.fromKind : "me",
+          fromName: str(r.fromName, 32),
+          content: str(r.content, 3000),
+          time: Number.isFinite(r.time) ? r.time : Date.now(),
+        })),
+    }));
+  s.wishes = (Array.isArray(raw.wishes) ? raw.wishes : [])
+    .filter((w) => w && typeof w.id === "string" && typeof w.content === "string")
+    .slice(0, 120)
+    .map((w) => ({
+      id: str(w.id, 40),
+      authorId: str(w.authorId, 16) || "000001",
+      authorName: str(w.authorName, 32) || "小镇居民",
+      category: ["功能", "外观", "Bug", "其他"].includes(w.category) ? w.category : "功能",
+      title: str(w.title, 80),
+      content: str(w.content, 4000),
+      time: Number.isFinite(w.time) ? w.time : Date.now(),
+      status: w.status === "replied" ? "replied" : "pending",
+      reply:
+        w.reply && typeof w.reply.content === "string"
+          ? {
+              content: str(w.reply.content, 3000),
+              time: Number.isFinite(w.reply.time) ? w.reply.time : Date.now(),
+            }
+          : null,
+    }));
+  s.callLogs = (Array.isArray(raw.callLogs) ? raw.callLogs : [])
+    .filter((c) => c && typeof c.id === "string")
+    .slice(0, 60)
+    .map((c) => ({
+      id: str(c.id, 40),
+      botId: str(c.botId, 16),
+      botName: str(c.botName, 32) || "小机",
+      direction: c.direction === "incoming" ? "incoming" : "outgoing",
+      durationSec: Math.trunc(clamp(c.durationSec, 0, 86400, 0)),
+      time: Number.isFinite(c.time) ? c.time : Date.now(),
+      transcript: (Array.isArray(c.transcript) ? c.transcript : [])
+        .filter((t) => t && typeof t.text === "string")
+        .slice(-60)
+        .map((t) => ({
+          role: t.role === "user" ? "user" : "assistant",
+          text: str(t.text, 1200),
+          time: Number.isFinite(t.time) ? t.time : Date.now(),
+        })),
+    }));
+  s.awayMinutes = [0, 20, 40, 60, 120].includes(raw.awayMinutes) ? raw.awayMinutes : 60;
   s.playlist = (Array.isArray(raw.playlist) ? raw.playlist : [])
     .filter((t) => t && typeof t.id === "string" && typeof t.src === "string" && t.type !== "local")
     .slice(0, 60)

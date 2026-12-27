@@ -23,6 +23,7 @@ import {
   PHONE_MATERIALS,
   buildThemeStyle,
   complete,
+  makeId,
   nextCottageId,
   nextBotId,
 } from "./state.js";
@@ -354,12 +355,18 @@ const tabNames = {
   api: "接口",
 };
 function Chat({ ctx }) {
-  const { s, a, patch, editA, setPage, secret, tell, setPanel } = ctx;
-  const [phoneView, setPhoneView] = useState("home"); // home | messages | app id
+  const { s, a, patch, editA, setPage, secret, tell, setPanel, phoneViewJump, setPhoneViewJump } = ctx;
+  const [phoneView, setPhoneView] = useState(() => phoneViewJump || "home"); // home | messages | app id
   const [tab, T] = useState("talk"),
     [text, X] = useState(""),
     [waiting, W] = useState(false);
   const end = useRef(null);
+  useEffect(() => {
+    if (phoneViewJump) {
+      setPhoneView(phoneViewJump);
+      setPhoneViewJump?.(null);
+    }
+  }, [phoneViewJump]);
   useEffect(
     () => end.current?.scrollIntoView({ block: "nearest" }),
     [a.messages, waiting],
@@ -449,6 +456,8 @@ function Chat({ ctx }) {
         ctx={ctx}
         appId={phoneView}
         onBack={() => setPhoneView("home")}
+        incomingCall={ctx.acceptedCall}
+        onClearIncomingCall={() => ctx.setAcceptedCall?.(null)}
       />
     );
   }
@@ -618,7 +627,10 @@ function App() {
     [musicTime, setMusicTime] = useState(0),
     [musicDuration, setMusicDuration] = useState(0),
     [musicVolume, setMusicVolume] = useState(0.8),
-    [loopMode, setLoopMode] = useState("list");
+    [loopMode, setLoopMode] = useState("list"),
+    [incomingCall, setIncomingCall] = useState(null),
+    [acceptedCall, setAcceptedCall] = useState(null),
+    [phoneViewJump, setPhoneViewJump] = useState(null);
   const timer = useRef();
   const audioRef = useRef(null);
   const pendingPlayRef = useRef(false);
@@ -669,6 +681,78 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page, s.done]);
+  // 离开太久回来时概率触发小机写信
+  useEffect(() => {
+    if (!s.done || !s.awayMinutes || s.toolsEnabled?.mail === false) return;
+    const LAST_KEY = "hearthglow.last_active.v1";
+    const checkAwayLetter = async () => {
+      try {
+        const prev = Number(localStorage.getItem(LAST_KEY) || "0");
+        const now = Date.now();
+        localStorage.setItem(LAST_KEY, String(now));
+        if (!prev || now - prev < s.awayMinutes * 60 * 1000) return;
+        if (Math.random() > 0.65) return;
+        const mins = Math.round((now - prev) / 60000);
+        let subject = `${a.name || "小机"}的想念来信`;
+        let content = `你已经离开小镇快 ${mins} 分钟了，我在这边晃悠半天没见着你，顺手给你写封信塞进信箱。回来了记得找我说话。`;
+        if (s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
+          try {
+            const raw = await complete(
+              s.api,
+              secret,
+              [
+                {
+                  role: "system",
+                  content: `${a.prompt || ""}\n${s.human?.name || "对方"} 已经离开小镇大约 ${mins} 分钟没理你了。写一封放进信箱里的短信，第一行简短主题，换行正文。`,
+                },
+                { role: "user", content: "给离开很久的对方写一封信" },
+              ],
+              { model: a.model || s.api.model },
+            );
+            const lines = raw.trim().split(/\r?\n/).filter(Boolean);
+            if (lines.length > 1) {
+              subject = lines[0].replace(/^(主题[:：]?|#+)\s*/, "").slice(0, 60);
+              content = lines.slice(1).join("\n").trim().slice(0, 5000);
+            } else if (raw.trim()) {
+              content = raw.trim().slice(0, 5000);
+            }
+          } catch {
+            // fallback to default letter
+          }
+        }
+        const letter = {
+          id: makeId("mail"),
+          category: "bot",
+          fromId: a.botId || "H_000000",
+          fromName: a.name || "小机",
+          toId: String(s.human?.id || "000000").padStart(6, "0"),
+          toName: s.human?.name || "我",
+          subject,
+          content,
+          time: Date.now(),
+          read: false,
+          replies: [],
+        };
+        setS((cur) => ({ ...cur, mails: [letter, ...(cur.mails || [])].slice(0, 120) }));
+        tell(`信箱收到 ${a.name || "小机"} 的来信`);
+      } catch {
+        // ignore storage errors
+      }
+    };
+    checkAwayLetter();
+    const onVis = () => {
+      if (document.visibilityState === "visible") checkAwayLetter();
+      else {
+        try {
+          localStorage.setItem(LAST_KEY, String(Date.now()));
+        } catch {
+          // ignore
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [s.done, s.awayMinutes, s.toolsEnabled?.mail, a.id]);
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = musicVolume;
   }, [musicVolume]);
@@ -787,6 +871,11 @@ function App() {
     session,
     setSession,
     music,
+    triggerIncomingCall: (callObj) => setIncomingCall(callObj),
+    acceptedCall,
+    setAcceptedCall,
+    phoneViewJump,
+    setPhoneViewJump,
   };
   const panes = {
     settings: <Settings ctx={ctx} />,
@@ -870,6 +959,42 @@ function App() {
             }
           }}
         />
+      )}
+      {incomingCall && (
+        <div className="hgCallOverlay" role="dialog" aria-label="小机来电">
+          <div className="hgGlassCard hgIncomingCard">
+            <div className="hgCallRing pulsing">
+              <Avatar look={incomingCall.look || a.look} />
+            </div>
+            <b>{incomingCall.botName || a.name || "小机"} 打来语音电话</b>
+            <small>{incomingCall.opening ? `「${incomingCall.opening.slice(0, 36)}」` : "正在响铃…"}</small>
+            <div className="hgModRow" style={{ justifyContent: "center", gap: "14px", marginTop: "6px" }}>
+              <button
+                type="button"
+                className="hgGlassBtn hgHangupBtn"
+                onClick={() => {
+                  setIncomingCall(null);
+                  tell("已挂断来电");
+                }}
+              >
+                挂断
+              </button>
+              <button
+                type="button"
+                className="hgGlassBtn on"
+                onClick={() => {
+                  const info = incomingCall;
+                  setIncomingCall(null);
+                  setAcceptedCall(info);
+                  setPhoneViewJump("call");
+                  setPage("chat");
+                }}
+              >
+                📞 接听
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {toast && !panel && (
         <div className="toast" role="status">

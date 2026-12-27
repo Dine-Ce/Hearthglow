@@ -243,3 +243,120 @@ export async function lookupIdentity(session, id, kind = "bot") {
   if (Array.isArray(data) && data.length > 0) return data[0];
   return null;
 }
+
+// 许愿板：提交许愿（直达管理员）
+export async function submitWishCloud(session, wish) {
+  if (!session?.access_token) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/town_wishes`, {
+    method: "POST",
+    headers: {
+      ...authHeaders(session.access_token),
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({
+      id: wish.id,
+      author_id: wish.authorId,
+      author_name: wish.authorName,
+      category: wish.category,
+      title: wish.title,
+      content: wish.content,
+      status: "pending",
+      created_at: new Date(wish.time || Date.now()).toISOString(),
+    }),
+  });
+  if (!res.ok) return null;
+  const data = await parseJson(res);
+  return Array.isArray(data) ? data[0] : data;
+}
+
+// 许愿板：拉取许愿列表（管理员看全部，普通玩家看自己的）
+export async function fetchWishesCloud(session, humanId) {
+  if (!session?.access_token) return null;
+  const isAdmin = humanId === "000000";
+  const filter = isAdmin ? "" : `author_id=eq.${encodeURIComponent(humanId)}&`;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/town_wishes?${filter}order=created_at.desc&limit=100`,
+    { method: "GET", headers: authHeaders(session.access_token) },
+  );
+  if (!res.ok) return null;
+  const data = await parseJson(res);
+  if (!Array.isArray(data)) return null;
+  return data.map((row) => ({
+    id: row.id,
+    authorId: row.author_id || "000001",
+    authorName: row.author_name || "小镇居民",
+    category: row.category || "功能",
+    title: row.title || "",
+    content: row.content || "",
+    time: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    status: row.status === "replied" ? "replied" : "pending",
+    reply: row.reply_content
+      ? {
+          content: row.reply_content,
+          time: row.replied_at ? new Date(row.replied_at).getTime() : Date.now(),
+        }
+      : null,
+  }));
+}
+
+// 许愿板：管理员回复许愿并写入对方系统信件
+export async function replyWishCloud(session, wish, replyText) {
+  if (!session?.access_token) return null;
+  const nowIso = new Date().toISOString();
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/town_wishes?id=eq.${encodeURIComponent(wish.id)}`,
+    {
+      method: "PATCH",
+      headers: authHeaders(session.access_token),
+      body: JSON.stringify({
+        status: "replied",
+        reply_content: replyText,
+        replied_at: nowIso,
+      }),
+    },
+  );
+  if (!res.ok) return null;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/town_system_mails`, {
+      method: "POST",
+      headers: authHeaders(session.access_token),
+      body: JSON.stringify({
+        id: `sys_${Date.now().toString(36)}`,
+        to_human_id: wish.authorId,
+        from_name: "管理员",
+        subject: `许愿回复：${wish.title || wish.category}`,
+        content: replyText,
+        wish_id: wish.id,
+        created_at: nowIso,
+      }),
+    });
+  } catch {
+    // ignore if system_mails table not yet created
+  }
+  return true;
+}
+
+// 拉取云端系统信件
+export async function fetchSystemMailsCloud(session, humanId) {
+  if (!session?.access_token || !humanId) return null;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/town_system_mails?to_human_id=eq.${encodeURIComponent(humanId)}&order=created_at.desc&limit=60`,
+    { method: "GET", headers: authHeaders(session.access_token) },
+  );
+  if (!res.ok) return null;
+  const data = await parseJson(res);
+  if (!Array.isArray(data)) return null;
+  return data.map((row) => ({
+    id: row.id,
+    category: "system",
+    fromId: "000000",
+    fromName: row.from_name || "管理员",
+    toId: row.to_human_id,
+    toName: "",
+    subject: row.subject || "系统通知",
+    content: row.content || "",
+    time: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    read: false,
+    replies: [],
+  }));
+}

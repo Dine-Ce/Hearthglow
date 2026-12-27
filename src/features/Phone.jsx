@@ -17,6 +17,7 @@ import {
 } from "./PhoneModules.jsx";
 import { MemoryWorldbookModule } from "./MemoryWorldbook.jsx";
 import { MusicModule } from "./MusicModule.jsx";
+import { MailboxModule, WishModule, CallModule } from "./CommModules.jsx";
 import { Account } from "./Account.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -326,7 +327,7 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
   );
 }
 
-export function PhoneAppShell({ ctx, appId, onBack }) {
+export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomingCall }) {
   const { s, patch, setPage, setPanel, tell } = ctx;
   const app = PHONE_APPS.find((x) => x.id === appId) || PHONE_APPS[0];
   const phoneTheme = Object.hasOwn(PHONE_THEMES, s.phoneTheme) ? s.phoneTheme : "lavender";
@@ -338,8 +339,6 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
     showTokens: false,
     showTimestamp: false,
   };
-  const isAdmin = s.human?.id === "000000";
-  const [mailTab, setMailTab] = useState("system");
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [customHex, setCustomHex] = useState(s.phoneCustomColor || "#c9b8e8");
 
@@ -519,24 +518,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
           </div>
         )}
 
-        {appId === "mailbox" && (
-          <div className="hgShellTabs">
-            {[
-              ["system", "系统信件"],
-              ["bot", "小机来信"],
-              ["neighbor", "邻居来信"],
-            ].map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                className={"hgGlassBtn" + (mailTab === k ? " on" : "")}
-                onClick={() => setMailTab(k)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+        {appId === "mailbox" && <MailboxModule ctx={ctx} />}
 
         {appId === "album" && (
           <div className="hgAlbumWrap">
@@ -592,6 +574,13 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
         {appId === "diary" && <DiaryModule ctx={ctx} />}
         {appId === "memory" && <MemoryWorldbookModule ctx={ctx} />}
         {appId === "music" && <MusicModule ctx={ctx} />}
+        {appId === "call" && (
+          <CallModule
+            ctx={ctx}
+            initialIncoming={incomingCall}
+            onClearIncoming={onClearIncomingCall}
+          />
+        )}
         {appId === "recorder" && <RecorderModule ctx={ctx} />}
         {appId === "anniversary" && <AnniversaryModule ctx={ctx} />}
 
@@ -643,9 +632,27 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
               value={Math.round((s.recordChance ?? 0.2) * 100)}
               onChange={(e) => patch({ recordChance: Number(e.target.value) / 100 })}
             />
+            <small>离开太久自动触发小机写信</small>
+            <div className="hgThemeGrid">
+              {[
+                [0, "关闭"],
+                [20, "20 分钟"],
+                [40, "40 分钟"],
+                [60, "60 分钟"],
+                [120, "120 分钟"],
+              ].map(([mins, label]) => (
+                <button
+                  key={mins}
+                  type="button"
+                  className={"hgGlassBtn" + ((s.awayMinutes ?? 60) === mins ? " on" : "")}
+                  onClick={() => patch({ awayMinutes: mins })}
+                >
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
             <small>云端账号与存档</small>
             <Account ctx={ctx} />
-            <small>后续在这里挂载：其余本地工具开关、默认模型、离开提醒（20/40/60/120 分钟）</small>
             <button
               type="button"
               className="hgGlassBtn full"
@@ -656,19 +663,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
           </div>
         )}
 
-        {appId === "wish" && (
-          <div className="hgShellNote">
-            {isAdmin
-              ? "当前为 ID000000 许愿收件箱视图：后续只展示收到的反馈卡片，回复会进入对方「系统信件」"
-              : "提交后将统一汇总至 ID000000 许愿板，官方回复会进入「系统信件」"}
-          </div>
-        )}
-
-        {!["album", "forum", "memo", "diary", "memory", "music", "recorder", "anniversary", "settings", "dress"].includes(appId) && (
-          <div className="hgShellNote">
-            框架已就位，内部功能我们按板块慢慢接进来
-          </div>
-        )}
+        {appId === "wish" && <WishModule ctx={ctx} />}
       </section>
     </main>
   );
