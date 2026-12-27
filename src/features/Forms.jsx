@@ -58,7 +58,7 @@ export function Api({ ctx }) {
         <input
           type="password"
           autoComplete="off"
-          placeholder="仅本次打开有效"
+          placeholder="仅保存在本机，重开不用重填"
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
         />
@@ -104,7 +104,7 @@ export function Api({ ctx }) {
       </label>
       <p className="note">
         只在你点击发送、读取模型或让小机自捏时联网。请核对服务商地址，Key
-        不写入存档，换地址后要重填。浏览器直连需要接口允许跨域。
+        仅保存在你手机本地（导出存档和云端备份不含 Key），换地址后要重填。浏览器直连需要接口允许跨域。
       </p>
     </div>
   );
@@ -221,11 +221,16 @@ export function Companion({ ctx }) {
   const cottageId = /^sweetie_\d{8}$/.test(a.cottageId || "")
     ? a.cottageId
     : "sweetie_00000000";
+  const botId = /^H_\d{6}$/.test(a.botId || "") ? a.botId : "H_000000";
   return (
     <div className="stack">
       <div className="idNumRow cottageRow">
         <span className="idNumTag">小屋编号</span>
         <span className="idNumVal">{cottageId}</span>
+      </div>
+      <div className="idNumRow cottageRow">
+        <span className="idNumTag">小机编号</span>
+        <span className="idNumVal">{botId}</span>
       </div>
       <label>
         小机的名字

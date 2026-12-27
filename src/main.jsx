@@ -22,7 +22,9 @@ import {
   work,
   complete,
   nextCottageId,
+  nextBotId,
 } from "./state.js";
+import { PhoneHome, PhoneAppShell } from "./features/Phone.jsx";
 import { APP_VERSION } from "./updater.js";
 import { Account } from "./features/Account.jsx";
 import { AuthGate } from "./features/AuthGate.jsx";
@@ -306,7 +308,7 @@ function Assistant({ ctx }) {
       <div className="assistantCard">
         <Avatar look={a.look} />
         <div>
-          <span className="eyebrow">小机视角 · {a.id} 号</span>
+          <span className="eyebrow">小机视角 · {a.botId || "H_000000"}</span>
           <h3>{a.name}</h3>
           <small>
             今日行程：{s.autoWork ? "照看街角咖啡馆" : "在镇里散步"}
@@ -326,6 +328,7 @@ const tabNames = {
 };
 function Chat({ ctx }) {
   const { s, a, patch, editA, setPage, secret, tell, setPanel } = ctx;
+  const [phoneView, setPhoneView] = useState("home"); // home | messages | app id
   const [tab, T] = useState("talk"),
     [text, X] = useState(""),
     [waiting, W] = useState(false);
@@ -340,6 +343,7 @@ function Chat({ ctx }) {
     while (s.assistants.some((a) => a.id === String(i).padStart(2, "0"))) i++;
     const id = String(i).padStart(2, "0");
     const cottageId = nextCottageId(s.assistants);
+    const botId = nextBotId(s.assistants);
     patch({
       active: id,
       assistants: [
@@ -347,6 +351,7 @@ function Chat({ ctx }) {
         {
           id,
           cottageId,
+          botId,
           name: "",
           prompt: "",
           lastChat: "",
@@ -399,13 +404,31 @@ function Chat({ ctx }) {
       W(false);
     }
   }
+  if (phoneView === "home") {
+    return (
+      <PhoneHome
+        ctx={ctx}
+        onOpenChat={() => setPhoneView("messages")}
+        onOpenApp={(appId) => setPhoneView(appId)}
+      />
+    );
+  }
+  if (phoneView !== "messages") {
+    return (
+      <PhoneAppShell
+        ctx={ctx}
+        appId={phoneView}
+        onBack={() => setPhoneView("home")}
+      />
+    );
+  }
   return (
     <main className="chat">
       <header>
         <button
           className="round"
-          aria-label="返回小镇"
-          onClick={() => setPage("town")}
+          aria-label="返回小手机桌面"
+          onClick={() => setPhoneView("home")}
         >
           <I n="back" />
         </button>
@@ -433,7 +456,7 @@ function Chat({ ctx }) {
           >
             {s.assistants.map((x) => (
               <option value={x.id} key={x.id}>
-                {x.id} · {x.name || "未命名"}
+                {x.botId || "H_000000"} · {x.name || "未命名"}
               </option>
             ))}
           </select>
@@ -537,9 +560,17 @@ function read() {
     return fresh();
   }
 }
+const SECRET_KEY = "hearthglow.api_key.v1";
+function readSecret() {
+  try {
+    return localStorage.getItem(SECRET_KEY) || "";
+  } catch {
+    return "";
+  }
+}
 function App() {
   const [s, setS] = useState(read),
-    [secret, setSecret] = useState(""),
+    [secret, setSecret] = useState(readSecret),
     [panel, setPanel] = useState(null),
     [page, setPage] = useState("town"),
     [area, setArea] = useState("outside"),
@@ -577,6 +608,14 @@ function App() {
       E(true);
     }
   }, [s]);
+  useEffect(() => {
+    try {
+      if (secret) localStorage.setItem(SECRET_KEY, secret);
+      else localStorage.removeItem(SECRET_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }, [secret]);
   useEffect(() => {
     if (!s.done || !s.autoWork) return;
     const t = setInterval(() => {

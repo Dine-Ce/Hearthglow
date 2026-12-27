@@ -674,8 +674,8 @@ input[type="range"] {
 .draggable.person {
   width: 24%;
   transition:
-    left 0.48s,
-    top 0.48s;
+    left var(--walk-dur, 1.8s) linear,
+    top var(--walk-dur, 1.8s) linear;
   z-index: 3;
 }
 .draggable.held {
@@ -687,6 +687,9 @@ input[type="range"] {
   width: 100%;
   animation: breathe 3s ease-in-out infinite;
   transform-origin: center bottom;
+}
+.draggable.person.walking:not(.held) .dragBody {
+  animation: walkBounce 0.42s ease-in-out infinite;
 }
 .draggable.held .dragBody {
   animation: swing 0.45s ease-in-out alternate infinite;
@@ -1013,6 +1016,15 @@ body:has(dialog[open]) .app > .toast {
     transform: scale(1.01, 0.976);
   }
 }
+@keyframes walkBounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.03, 0.96);
+  }
+  50% {
+    transform: translateY(-9px) scale(0.97, 1.04);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
@@ -1056,6 +1068,415 @@ body:has(dialog[open]) .app > .toast {
   .botTag:active {
     transform: translate(-50%, 165%);
   }
+}
+
+/* ================= 液态玻璃小手机（默认薰衣草色系，可切换） ================= */
+.hgPhone {
+  --pg-bg-a: #f2ecfb;
+  --pg-bg-b: #e2d7f6;
+  --pg-bg-c: #f8f4ff;
+  --pg-orb-1: rgba(173, 146, 232, 0.55);
+  --pg-orb-2: rgba(212, 188, 255, 0.6);
+  --pg-orb-3: rgba(154, 179, 240, 0.42);
+  --pg-ink: #3c3056;
+  --pg-sub: #6c5b8c;
+  --pg-accent: #6d569e;
+  --pg-glass: rgba(255, 255, 255, 0.28);
+  --pg-glass-strong: rgba(255, 255, 255, 0.46);
+  --pg-border-hi: rgba(255, 255, 255, 0.82);
+  --pg-border-lo: rgba(124, 102, 173, 0.24);
+  --pg-shadow: rgba(88, 64, 140, 0.16);
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 498px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: max(18px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--pg-ink);
+  background: linear-gradient(155deg, var(--pg-bg-a) 0%, var(--pg-bg-b) 48%, var(--pg-bg-c) 100%);
+}
+.hgPhone.phone-theme-mist {
+  --pg-bg-a: #e8f1fb;
+  --pg-bg-b: #d2e4f6;
+  --pg-bg-c: #f2f8ff;
+  --pg-orb-1: rgba(132, 177, 224, 0.55);
+  --pg-orb-2: rgba(188, 219, 247, 0.62);
+  --pg-orb-3: rgba(168, 192, 232, 0.45);
+  --pg-ink: #2c435c;
+  --pg-sub: #547191;
+  --pg-accent: #496f96;
+  --pg-border-lo: rgba(73, 111, 150, 0.24);
+  --pg-shadow: rgba(52, 86, 128, 0.16);
+}
+.hgPhone.phone-theme-rose {
+  --pg-bg-a: #f9edf2;
+  --pg-bg-b: #efd4df;
+  --pg-bg-c: #fff5f9;
+  --pg-orb-1: rgba(224, 158, 185, 0.52);
+  --pg-orb-2: rgba(244, 200, 218, 0.62);
+  --pg-orb-3: rgba(214, 175, 222, 0.4);
+  --pg-ink: #543140;
+  --pg-sub: #825367;
+  --pg-accent: #8d4f6a;
+  --pg-border-lo: rgba(141, 79, 106, 0.24);
+  --pg-shadow: rgba(120, 62, 86, 0.15);
+}
+.hgPhone.phone-theme-cream {
+  --pg-bg-a: #fbf5eb;
+  --pg-bg-b: #efe3cf;
+  --pg-bg-c: #fffaf2;
+  --pg-orb-1: rgba(226, 198, 158, 0.52);
+  --pg-orb-2: rgba(247, 230, 200, 0.65);
+  --pg-orb-3: rgba(216, 196, 178, 0.4);
+  --pg-ink: #4f3d2c;
+  --pg-sub: #7f664b;
+  --pg-accent: #7f664b;
+  --pg-border-lo: rgba(127, 102, 75, 0.24);
+  --pg-shadow: rgba(102, 78, 52, 0.14);
+}
+.hgPhone.phone-theme-sage {
+  --pg-bg-a: #ebf5ee;
+  --pg-bg-b: #d4e8db;
+  --pg-bg-c: #f5fbf7;
+  --pg-orb-1: rgba(140, 192, 160, 0.5);
+  --pg-orb-2: rgba(196, 230, 208, 0.62);
+  --pg-orb-3: rgba(162, 204, 196, 0.42);
+  --pg-ink: #2c4a38;
+  --pg-sub: #4d735c;
+  --pg-accent: #46725c;
+  --pg-border-lo: rgba(70, 114, 92, 0.24);
+  --pg-shadow: rgba(48, 86, 66, 0.15);
+}
+.hgPhoneAmbient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.hgOrb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(46px);
+}
+.hgOrb.orb1 {
+  width: 260px;
+  height: 260px;
+  top: -60px;
+  left: -50px;
+  background: var(--pg-orb-1);
+}
+.hgOrb.orb2 {
+  width: 240px;
+  height: 240px;
+  top: 28%;
+  right: -70px;
+  background: var(--pg-orb-2);
+}
+.hgOrb.orb3 {
+  width: 280px;
+  height: 280px;
+  bottom: -80px;
+  left: 14%;
+  background: var(--pg-orb-3);
+}
+
+.hgGlassCard,
+.hgGlassBtn,
+.hgAppIcon,
+.hgDockIcon {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    var(--pg-glass) 46%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid var(--pg-border-hi);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 5px var(--pg-border-lo),
+    inset 2px 0 6px rgba(255, 255, 255, 0.52),
+    inset -2px 0 5px rgba(255, 255, 255, 0.22),
+    0 12px 30px var(--pg-shadow),
+    0 2px 8px rgba(255, 255, 255, 0.35);
+}
+.hgGlassBtn {
+  color: var(--pg-ink);
+  border-radius: 999px;
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hgGlassBtn.hgIconOnly {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+.hgGlassBtn.on {
+  background: var(--pg-glass-strong);
+  color: var(--pg-accent);
+}
+.hgPhoneTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hgThemeDots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85), 0 6px 18px var(--pg-shadow);
+}
+.hgThemeDot {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+.hgThemeDot.on {
+  transform: scale(1.2);
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.hgClockCard {
+  border-radius: 30px;
+  padding: 20px 22px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.hgClockTime {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -1.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pg-ink);
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.6);
+}
+.hgClockMeta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pg-ink);
+  opacity: 0.88;
+}
+.hgClockPlace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pg-sub);
+}
+.hgBotMiniCard {
+  border-radius: 26px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hgBotAvatarGlass {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px var(--pg-shadow);
+}
+.hgBotAvatarGlass .avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hgBotMiniText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hgBotNameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hgBotNameRow b {
+  font-size: 15px;
+  color: var(--pg-ink);
+}
+.hgBotIdPill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--pg-accent);
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+}
+.hgBotMiniText small {
+  color: var(--pg-sub);
+  font-size: 12px;
+}
+.hgMiniChatBtn {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.hgAppGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 4px 2px;
+}
+.hgAppItem,
+.hgDockItem {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--pg-ink);
+}
+.hgAppIcon {
+  width: 58px;
+  height: 58px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pg-accent);
+  transition: transform 0.14s ease;
+}
+.hgAppItem:active .hgAppIcon,
+.hgDockItem:active .hgDockIcon {
+  transform: scale(0.92);
+}
+.hgAppLabel,
+.hgDockLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pg-ink);
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.65);
+}
+.hgDockBar {
+  margin-top: auto;
+  border-radius: 32px;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+}
+.hgDockIcon {
+  width: 50px;
+  height: 50px;
+  border-radius: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pg-accent);
+}
+.hgAppShellTitle {
+  font-size: 16px;
+  color: var(--pg-ink);
+}
+.hgShellBody {
+  border-radius: 28px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+.hgShellIcon {
+  width: 64px;
+  height: 64px;
+  border-radius: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pg-accent);
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 20px var(--pg-shadow);
+}
+.hgShellBody p {
+  color: var(--pg-sub);
+  font-size: 13px;
+}
+.hgShellTabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.hgShellSettings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.hgThemeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hgSwatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+.hgShellNote {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px dashed var(--pg-border-lo);
+  color: var(--pg-sub);
+  font-size: 12px;
+  line-height: 1.6;
 }
 @media (max-height: 750px) {
   main {
@@ -1374,11 +1795,11 @@ main.onboarding.unifiedSetup {
   height: 100%;
   object-fit: contain;
   pointer-events: none;
-  z-index: 1;
+  z-index: 4;
 }
 .laceSquareInner {
   position: relative;
-  z-index: 3;
+  z-index: 2;
   width: 76px;
   height: 76px;
   border-radius: 12px;

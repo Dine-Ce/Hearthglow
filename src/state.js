@@ -4,6 +4,27 @@ export const THEMES = {
   rose: "蔷薇古董茶",
   moss: "雨后苔绿",
 };
+export const PHONE_THEMES = {
+  lavender: { name: "薰衣草", tint: "#c9b8e8", accent: "#6d569e", glow: "#e9dfff" },
+  mist: { name: "冰雾蓝", tint: "#b7d2eb", accent: "#496f96", glow: "#e0efff" },
+  rose: { name: "干枯玫瑰", tint: "#e6bfd0", accent: "#8d4f6a", glow: "#fae6ee" },
+  cream: { name: "奶油白", tint: "#efe3cf", accent: "#7f664b", glow: "#fff7e8" },
+  sage: { name: "鼠尾草", tint: "#bdd8c6", accent: "#46725c", glow: "#e4f3e8" },
+};
+export const PHONE_APPS = [
+  { id: "messages", name: "信息", desc: "和你的小机聊天" },
+  { id: "forum", name: "Heart论坛", desc: "逛逛小镇里的帖子和回声" },
+  { id: "memo", name: "备忘录", desc: "随手记下想到的小事" },
+  { id: "diary", name: "日记", desc: "悄悄写下的私房心事" },
+  { id: "dress", name: "装扮", desc: "换上喜欢的衣饰与配色" },
+  { id: "memory", name: "记忆库", desc: "人设、长期记忆与世界书" },
+  { id: "music", name: "音乐", desc: "小镇里的随身歌单" },
+  { id: "recorder", name: "录音机", desc: "留住不想忘的声音" },
+  { id: "anniversary", name: "纪念日", desc: "把重要的日子圈起来" },
+  { id: "mailbox", name: "信箱", desc: "系统信件 · 小机来信 · 邻居来信" },
+  { id: "settings", name: "设置", desc: "小手机色系、API 与小镇设置" },
+  { id: "wish", name: "许愿", desc: "提交想要的更新与反馈（直达 ID000000）" },
+];
 export const PARTS = {
   hair: "发型",
   clothes: "衣服",
@@ -85,6 +106,14 @@ export function nextCottageId(assistants = []) {
   while (used.has(`sweetie_${String(i).padStart(8, "0")}`)) i++;
   return `sweetie_${String(i).padStart(8, "0")}`;
 }
+export function nextBotId(assistants = []) {
+  const used = new Set(
+    assistants.map((x) => x?.botId).filter((id) => /^H_\d{6}$/.test(id)),
+  );
+  let i = 0;
+  while (used.has(`H_${String(i).padStart(6, "0")}`)) i++;
+  return `H_${String(i).padStart(6, "0")}`;
+}
 export function mergeMemory(existing, incoming) {
   const out = {};
   for (const k of Object.keys(FIELDS)) {
@@ -126,6 +155,7 @@ export function fresh() {
       {
         id: "01",
         cottageId: "sweetie_00000000",
+        botId: "H_000000",
         name: "",
         prompt: "",
         lastChat: "",
@@ -139,6 +169,7 @@ export function fresh() {
     worldbook: "",
     regex: "",
     theme: "honey",
+    phoneTheme: "lavender",
     coins: 50,
     owned: [],
     houseStyle: "house_1",
@@ -197,9 +228,14 @@ export function importSave(raw) {
     const cottageId = /^sweetie_\d{8}$/.test(rawCottage)
       ? rawCottage
       : `sweetie_${String(i).padStart(8, "0")}`;
+    const rawBotId = str(a.botId, 16);
+    const botId = /^H_\d{6}$/.test(rawBotId)
+      ? rawBotId
+      : `H_${String(i).padStart(6, "0")}`;
     return {
       id,
       cottageId,
+      botId,
       name: str(a.name, 32),
       prompt: str(a.prompt),
       lastChat: str(a.lastChat, 4000),
@@ -239,6 +275,7 @@ export function importSave(raw) {
   s.worldbook = str(raw.worldbook);
   s.regex = str(raw.regex);
   s.theme = Object.hasOwn(THEMES, raw.theme) ? raw.theme : "honey";
+  s.phoneTheme = Object.hasOwn(PHONE_THEMES, raw.phoneTheme) ? raw.phoneTheme : "lavender";
   s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 50));
   s.owned = GOODS.filter(
     (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),

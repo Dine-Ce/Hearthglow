@@ -110,7 +110,7 @@ function Item({ id }) {
   );
 }
 
-function Drag({ pos, move, click, children, label, kind = "", disabled = false, header = null }) {
+function Drag({ pos, move, click, children, label, kind = "", style, disabled = false, header = null }) {
   const ref = useRef(null);
   const [held, setHeld] = useState(false);
   function start(e) {
@@ -152,7 +152,7 @@ function Drag({ pos, move, click, children, label, kind = "", disabled = false, 
     <button
       aria-label={label}
       className={"draggable " + kind + (held ? " held" : "")}
-      style={{ left: pos.x + "%", top: pos.y + "%" }}
+      style={{ ...style, left: pos.x + "%", top: pos.y + "%" }}
       onPointerDown={start}
       onPointerMove={drag}
       onPointerUp={end}
@@ -186,6 +186,47 @@ export function Town({ ctx }) {
   const [snap, setSnap] = useState(true);
   const [me, setMe] = useState({ x: 44, y: 62 });
   const [bot, setBot] = useState({ x: 56, y: 61 });
+  const [meWalk, setMeWalk] = useState({ active: false, dur: 1.8 });
+  const [botWalk, setBotWalk] = useState({ active: false, dur: 1.8 });
+  const meWalkTimer = useRef();
+  const botWalkTimer = useRef();
+  const mePosRef = useRef(me);
+  const botPosRef = useRef(bot);
+  useEffect(() => {
+    mePosRef.current = me;
+  }, [me]);
+  useEffect(() => {
+    botPosRef.current = bot;
+  }, [bot]);
+  useEffect(
+    () => () => {
+      clearTimeout(meWalkTimer.current);
+      clearTimeout(botWalkTimer.current);
+    },
+    [],
+  );
+  function walkMe(next) {
+    const dist = Math.hypot(next.x - mePosRef.current.x, next.y - mePosRef.current.y);
+    if (dist < 0.8) return;
+    const dur = clamp(dist * 0.085, 0.8, 4.5, 1.8);
+    setMeWalk({ active: true, dur });
+    setMe(next);
+    clearTimeout(meWalkTimer.current);
+    meWalkTimer.current = setTimeout(() => {
+      setMeWalk((w) => ({ ...w, active: false }));
+    }, dur * 1000);
+  }
+  function walkBot(next) {
+    const dist = Math.hypot(next.x - botPosRef.current.x, next.y - botPosRef.current.y);
+    if (dist < 0.8) return;
+    const dur = clamp(dist * 0.1, 0.9, 5.0, 2.0);
+    setBotWalk({ active: true, dur });
+    setBot(next);
+    clearTimeout(botWalkTimer.current);
+    botWalkTimer.current = setTimeout(() => {
+      setBotWalk((w) => ({ ...w, active: false }));
+    }, dur * 1000);
+  }
   const [speech, say] = useState("");
   const pokes = useRef({});
   const diary = useRef({});
@@ -275,6 +316,10 @@ export function Town({ ctx }) {
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     setArrange(false);
+    clearTimeout(meWalkTimer.current);
+    clearTimeout(botWalkTimer.current);
+    setMeWalk((w) => ({ ...w, active: false }));
+    setBotWalk((w) => ({ ...w, active: false }));
     if (yardMode) {
       setMe({ x: 44, y: 63 });
       setBot({ x: 56, y: 61 });
@@ -292,12 +337,12 @@ export function Town({ ctx }) {
     if (panel || arrange || street || visiting) return;
     let t = setInterval(
       () =>
-        setBot(
+        walkBot(
           yardMode
             ? { x: 40 + Math.random() * 20, y: 57 + Math.random() * 12 }
             : { x: 26 + Math.random() * 48, y: 66 + Math.random() * 16 },
         ),
-      5600,
+      6200,
     );
     return () => clearInterval(t);
   }, [area, panel, arrange, yardMode]);
@@ -442,7 +487,7 @@ export function Town({ ctx }) {
         const rect = el.getBoundingClientRect();
         const wx = (e.clientX - rect.left - view.x) / view.scale;
         const wy = (e.clientY - rect.top - view.y) / view.scale;
-        setMe({
+        walkMe({
           x: clamp((wx / worldW) * 100, 8, 92),
           y: clamp((wy / worldH) * 100, 12, 92),
         });
@@ -468,7 +513,7 @@ export function Town({ ctx }) {
   function moveInside(e) {
     if (arrange || e.target.closest("button")) return;
     const r = e.currentTarget.getBoundingClientRect();
-    setMe({
+    walkMe({
       x: clamp((100 * (e.clientX - r.left)) / r.width, 10, 90),
       y: clamp((100 * (e.clientY - r.top)) / r.height, 31, 92),
     });
@@ -646,7 +691,8 @@ export function Town({ ctx }) {
                   move={setMe}
                   click={() => setPage("dress")}
                   label="给自己换装"
-                  kind={"person " + (street ? "streetPerson" : "yardPerson")}
+                  kind={"person " + (street ? "streetPerson" : "yardPerson") + (meWalk.active ? " walking" : "")}
+                  style={{ "--walk-dur": `${meWalk.dur}s` }}
                   header={myNameNode}
                 >
                   <Avatar look={s.human.look} />
@@ -657,7 +703,8 @@ export function Town({ ctx }) {
                     move={setBot}
                     click={poke}
                     label={"戳戳" + (a.name || "小伙伴")}
-                    kind={"person " + (street ? "streetPerson" : "yardPerson")}
+                    kind={"person " + (street ? "streetPerson" : "yardPerson") + (botWalk.active ? " walking" : "")}
+                    style={{ "--walk-dur": `${botWalk.dur}s` }}
                     header={botNameNode}
                   >
                     <Avatar look={a.look} />
@@ -736,7 +783,8 @@ export function Town({ ctx }) {
                 move={setMe}
                 click={() => setPage("dress")}
                 label="给自己换装"
-                kind="person"
+                kind={"person" + (meWalk.active ? " walking" : "")}
+                style={{ "--walk-dur": `${meWalk.dur}s` }}
                 header={myNameNode}
               >
                 <Avatar look={s.human.look} />
@@ -746,7 +794,8 @@ export function Town({ ctx }) {
                 move={setBot}
                 click={poke}
                 label={"戳戳" + (a.name || "小伙伴")}
-                kind="person"
+                kind={"person" + (botWalk.active ? " walking" : "")}
+                style={{ "--walk-dur": `${botWalk.dur}s` }}
                 header={botNameNode}
               >
                 <Avatar look={a.look} />
