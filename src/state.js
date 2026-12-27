@@ -256,6 +256,7 @@ export function fresh() {
     diaries: [],
     recordings: [],
     anniversaries: [],
+    playlist: [],
     coins: 50,
     owned: [],
     houseStyle: "house_1",
@@ -577,6 +578,16 @@ export function importSave(raw) {
       authorKind: x.authorKind === "bot" ? "bot" : "me",
       authorName: str(x.authorName, 32),
       time: Number.isFinite(x.time) ? x.time : Date.now(),
+    }));
+  s.playlist = (Array.isArray(raw.playlist) ? raw.playlist : [])
+    .filter((t) => t && typeof t.id === "string" && typeof t.src === "string" && t.type !== "local")
+    .slice(0, 60)
+    .map((t) => ({
+      id: str(t.id, 40),
+      title: str(t.title, 80) || "未命名曲目",
+      artist: str(t.artist, 40) || "自定义",
+      src: str(t.src, 2000),
+      type: t.type === "preset" ? "preset" : "link",
     }));
   s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 50));
   s.owned = GOODS.filter(

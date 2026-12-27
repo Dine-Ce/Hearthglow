@@ -30,6 +30,7 @@ import { PhoneHome, PhoneAppShell } from "./features/Phone.jsx";
 import { MessagesApp } from "./features/Messages.jsx";
 import { APP_VERSION } from "./updater.js";
 import { Account, ResidentCardModal } from "./features/Account.jsx";
+import { DEFAULT_TRACKS } from "./features/MusicModule.jsx";
 import { AuthGate } from "./features/AuthGate.jsx";
 import { loadSession } from "./supabase.js";
 import "./style.css";
@@ -607,8 +608,21 @@ function App() {
     [storageError, E] = useState(false),
     [preview, setPreview] = useState(null),
     [visitingTarget, setVisitingTarget] = useState(null),
-    [session, setSession] = useState(loadSession);
+    [session, setSession] = useState(loadSession),
+    [playlist, setPlaylist] = useState(() => {
+      const saved = read().playlist || [];
+      return saved.length ? saved : DEFAULT_TRACKS;
+    }),
+    [currentTrackId, setCurrentTrackId] = useState(null),
+    [isPlaying, setIsPlaying] = useState(false),
+    [musicTime, setMusicTime] = useState(0),
+    [musicDuration, setMusicDuration] = useState(0),
+    [musicVolume, setMusicVolume] = useState(0.8),
+    [loopMode, setLoopMode] = useState("list");
   const timer = useRef();
+  const audioRef = useRef(null);
+  const pendingPlayRef = useRef(false);
+  const currentTrack = playlist.find((t) => t.id === currentTrackId) || playlist[0] || null;
   const a = s.assistants.find((x) => x.id === s.active) || s.assistants[0];
   const patch = (o) => setS((v) => ({ ...v, ...o }));
   const editA = (o) =>
@@ -655,6 +669,104 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page, s.done]);
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = musicVolume;
+  }, [musicVolume]);
+  useEffect(() => {
+    if (!audioRef.current || !currentTrack) return;
+    if (pendingPlayRef.current) {
+      pendingPlayRef.current = false;
+      audioRef.current
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {
+          setIsPlaying(false);
+          tell("播放受阻，请确保音频有效");
+        });
+    }
+  }, [currentTrack?.id]);
+  const music = {
+    playlist,
+    currentTrack,
+    isPlaying,
+    currentTime: musicTime,
+    duration: musicDuration,
+    volume: musicVolume,
+    loopMode,
+    togglePlay() {
+      if (!audioRef.current || !currentTrack) return;
+      if (isPlaying) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      } else {
+        audioRef.current
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => tell("播放受阻，请确保音频有效"));
+      }
+    },
+    playTrack(id) {
+      if (id === currentTrack?.id) {
+        music.togglePlay();
+        return;
+      }
+      pendingPlayRef.current = true;
+      setCurrentTrackId(id);
+      setMusicTime(0);
+    },
+    nextTrack() {
+      if (!playlist.length) return;
+      const idx = playlist.findIndex((t) => t.id === currentTrack?.id);
+      const next = playlist[(idx + 1) % playlist.length];
+      pendingPlayRef.current = isPlaying;
+      setCurrentTrackId(next.id);
+      setMusicTime(0);
+    },
+    prevTrack() {
+      if (!playlist.length) return;
+      const idx = playlist.findIndex((t) => t.id === currentTrack?.id);
+      const prev = playlist[(idx - 1 + playlist.length) % playlist.length];
+      pendingPlayRef.current = isPlaying;
+      setCurrentTrackId(prev.id);
+      setMusicTime(0);
+    },
+    seek(sec) {
+      if (!audioRef.current) return;
+      audioRef.current.currentTime = sec;
+      setMusicTime(sec);
+    },
+    setVolume(v) {
+      setMusicVolume(v);
+    },
+    toggleLoopMode() {
+      setLoopMode((m) => (m === "one" ? "list" : "one"));
+    },
+    addTracks(newItems, autoSelect = false) {
+      setPlaylist((prev) => {
+        const next = [...newItems, ...prev];
+        patch({ playlist: next.filter((x) => x.type !== "local") });
+        return next;
+      });
+      if (autoSelect && newItems[0]) {
+        setCurrentTrackId(newItems[0].id);
+        setMusicTime(0);
+        setIsPlaying(false);
+      }
+    },
+    removeTrack(id) {
+      setPlaylist((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        patch({ playlist: next.filter((x) => x.type !== "local") });
+        if (currentTrack?.id === id) {
+          if (audioRef.current) audioRef.current.pause();
+          setIsPlaying(false);
+          setCurrentTrackId(next[0]?.id || null);
+          setMusicTime(0);
+        }
+        return next;
+      });
+    },
+  };
   const ctx = {
     s,
     a,
@@ -674,6 +786,7 @@ function App() {
     setVisitingTarget,
     session,
     setSession,
+    music,
   };
   const panes = {
     settings: <Settings ctx={ctx} />,
@@ -741,6 +854,23 @@ function App() {
           {panes[panel]}
         </Dialog>
       ) : null}
+      {currentTrack && (
+        <audio
+          ref={audioRef}
+          src={currentTrack.src}
+          loop={loopMode === "one"}
+          onTimeUpdate={(e) => setMusicTime(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => setMusicDuration(e.currentTarget.duration || 0)}
+          onEnded={() => {
+            if (loopMode === "one") return;
+            if (playlist.length > 1) {
+              music.nextTrack();
+            } else {
+              setIsPlaying(false);
+            }
+          }}
+        />
+      )}
       {toast && !panel && (
         <div className="toast" role="status">
           {toast}

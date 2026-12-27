@@ -441,19 +441,19 @@ export function ResidentCardModal({ ctx, close }) {
             </div>
           </div>
         </div>
-
-        <button
-          type="button"
-          className="meCardCloseBtn"
-          aria-label="关闭卡片"
-          onClick={(e) => {
-            e.stopPropagation();
-            close();
-          }}
-        >
-          <I n="close" size={18} />
-        </button>
       </div>
+
+      <button
+        type="button"
+        className="meCardCloseBtn"
+        aria-label="关闭卡片"
+        onClick={(e) => {
+          e.stopPropagation();
+          close();
+        }}
+      >
+        <I n="close" size={18} />
+      </button>
     </div>
   );
 }

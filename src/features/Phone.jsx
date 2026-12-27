@@ -277,6 +277,19 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
       )}
 
       {/* 桌面 App 图标网格 */}
+      {ctx.music?.isPlaying && ctx.music?.currentTrack && (
+        <div className="hgGlassCard hgMusicMini">
+          <span>🔊 {ctx.music.currentTrack.title}</span>
+          <div className="hgModMiniBtns">
+            <button type="button" className="hgMiniDelBtn" onClick={() => ctx.music.togglePlay()}>
+              暂停
+            </button>
+            <button type="button" className="hgMiniDelBtn" onClick={() => onOpenApp("music")}>
+              打开
+            </button>
+          </div>
+        </div>
+      )}
       <section className="hgAppGrid" aria-label="小手机应用">
         {gridApps.map((app) => (
           <button
@@ -651,7 +664,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
           </div>
         )}
 
-        {!["album", "forum", "memo", "diary", "recorder", "anniversary"].includes(appId) && (
+        {!["album", "forum", "memo", "diary", "memory", "music", "recorder", "anniversary", "settings", "dress"].includes(appId) && (
           <div className="hgShellNote">
             框架已就位，内部功能我们按板块慢慢接进来
           </div>

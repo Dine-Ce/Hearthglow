@@ -1505,29 +1505,6 @@ export function MessagesApp({ ctx, onBack }) {
                   <small>{bot.botId || "H_000000"} · {bot.id === s.active ? "当前正聊" : "自家小机"}</small>
                 </span>
                 <div className="hgModMiniBtns">
-                  <div className="hgModMiniBtns">
-                    <button
-                      type="button"
-                      className="hgGlassBtn hgMiniChatBtn"
-                      onClick={() => {
-                        setActiveContactId(c.id);
-                        setView("contactChat");
-                      }}
-                    >
-                      聊天
-                    </button>
-                    <button
-                      type="button"
-                      className="hgMiniDelBtn"
-                      style={{ color: "#d94b4b", borderColor: "#e58282" }}
-                      onClick={() => {
-                        patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
-                        tell?.(`已将 ${c.name} 从通讯录删除`);
-                      }}
-                    >
-                      删除
-                    </button>
-                  </div>
                   {s.assistants.length > 1 && (
                     <button
                       type="button"
@@ -1604,30 +1581,6 @@ export function MessagesApp({ ctx, onBack }) {
               <button type="submit" className="hgGlassBtn on">发布</button>
             </div>
           </form>
-
-          <div className="hgModMiniBtns">
-            <button
-              type="button"
-              className="hgGlassBtn hgMiniChatBtn"
-              onClick={() => {
-                setActiveContactId(c.id);
-                setView("contactChat");
-              }}
-            >
-              聊天
-            </button>
-            <button
-              type="button"
-              className="hgMiniDelBtn"
-              style={{ color: "#d94b4b", borderColor: "#e58282" }}
-              onClick={() => {
-                patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
-                tell?.(`已将 ${c.name} 从通讯录删除`);
-              }}
-            >
-              删除
-            </button>
-          </div>
 
           <div className="hgConvList">
             {!(s.moments || []).length && (

@@ -1,9 +1,8 @@
-import React, { useState, useRef, useEffect } from "react";
-import { I } from "../art/Art.jsx";
+import React, { useState } from "react";
 import { makeId } from "../state.js";
 
 // 内置预设的几首轻柔日系氛围小曲（免流量/离线白噪音兜底）
-const DEFAULT_TRACKS = [
+export const DEFAULT_TRACKS = [
   {
     id: "track_cafe",
     title: "阳台午后的手碟与风铃",
@@ -20,33 +19,39 @@ const DEFAULT_TRACKS = [
   },
 ];
 
+function formatTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
 export function MusicModule({ ctx }) {
-  const { s, a, patch, tell } = ctx;
-  const [playlist, setPlaylist] = useState(() => s.playlist || DEFAULT_TRACKS);
-  const [currentId, setCurrentId] = useState(playlist[0]?.id || null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState(0.8);
+  const { tell, music } = ctx;
   const [linkInput, setLinkInput] = useState("");
-  const audioRef = useRef(null);
 
-  const currentTrack = playlist.find((t) => t.id === currentId) || playlist[0] || null;
-
-  useEffect(() => {
-    if (!audioRef.current) return;
-    audioRef.current.volume = volume;
-  }, [volume]);
-
-  function togglePlay() {
-    if (!audioRef.current || !currentTrack) return;
-    if (isPlaying) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {
-        tell?.("播放受阻，请确保音频有效");
-      });
-    }
+  if (!music) {
+    return <div className="hgShellNote">全局播放器未初始化</div>;
   }
+
+  const {
+    playlist,
+    currentTrack,
+    isPlaying,
+    currentTime,
+    duration,
+    volume,
+    loopMode,
+    togglePlay,
+    playTrack,
+    nextTrack,
+    prevTrack,
+    seek,
+    setVolume,
+    toggleLoopMode,
+    addTracks,
+    removeTrack,
+  } = music;
 
   function handleImportLocal(e) {
     const files = Array.from(e.target.files || []);
@@ -59,10 +64,7 @@ export function MusicModule({ ctx }) {
       src: URL.createObjectURL(file),
       type: "local",
     }));
-    const nextList = [...newItems, ...playlist];
-    setPlaylist(nextList);
-    patch({ playlist: nextList.filter((x) => x.type !== "local") }); // 本地 blob 仅当次运行有效
-    setCurrentId(newItems[0].id);
+    addTracks(newItems, true);
     tell?.(`已导入 ${newItems.length} 首本地音乐`);
   }
 
@@ -77,9 +79,7 @@ export function MusicModule({ ctx }) {
       src: url,
       type: "link",
     };
-    const nextList = [newTrack, ...playlist];
-    setPlaylist(nextList);
-    patch({ playlist: nextList.filter((x) => x.type !== "local") });
+    addTracks([newTrack], false);
     setLinkInput("");
     tell?.("已添加外链音频");
   }
@@ -91,68 +91,86 @@ export function MusicModule({ ctx }) {
 
   return (
     <div className="hgModStack">
-      {/* 隐形全局音频节点 */}
-      {currentTrack && (
-        <audio
-          ref={audioRef}
-          src={currentTrack.src}
-          loop
-          onEnded={() => setIsPlaying(false)}
-        />
-      )}
-
       {/* 正在播放唱片大卡片 */}
       <div className="hgGlassCard hgStack" style={{ alignItems: "center", textAlign: "center", padding: "18px 12px" }}>
-        <div
-          className={"hgMusicDisk" + (isPlaying ? " spinning" : "")}
-          style={{
-            width: "120px",
-            height: "120px",
-            borderRadius: "50%",
-            background: "radial-gradient(circle, #2d2633 40%, #151119 70%, #3e3247 100%)",
-            border: "4px solid rgba(255,255,255,0.45)",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.22)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: "12px",
-            position: "relative",
-          }}
-        >
-          <span
-            style={{
-              width: "36px",
-              height: "36px",
-              borderRadius: "50%",
-              background: "var(--card)",
-              border: "2px solid #ecd8de",
-            }}
-          />
+        <div className={"hgMusicDisk" + (isPlaying ? " spinning" : "")}>
+          <span className="hgMusicDiskCore" />
         </div>
         <b>{currentTrack ? currentTrack.title : "未选择曲目"}</b>
-        <small style={{ opacity: 0.8, marginBottom: "8px" }}>
-          {currentTrack ? currentTrack.artist : "随身听"} · 全局流转
+        <small style={{ opacity: 0.8, marginBottom: "6px" }}>
+          {currentTrack ? currentTrack.artist : "随身听"} · 全局不断音
         </small>
 
+        {/* 进度条 */}
+        <div className="hgMusicProgress">
+          <input
+            type="range"
+            className="hgMusicRange"
+            min={0}
+            max={duration || 100}
+            step={0.5}
+            value={Math.min(currentTime, duration || 100)}
+            onChange={(e) => seek(Number(e.target.value))}
+            disabled={!duration}
+            aria-label="播放进度"
+          />
+          <div className="hgMusicTimes">
+            <span>{formatTime(currentTime)}</span>
+            <span>{formatTime(duration)}</span>
+          </div>
+        </div>
+
         {/* 播控按钮 */}
-        <div className="hgModRow" style={{ gap: "12px" }}>
+        <div className="hgModRow" style={{ gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
+          <button type="button" className="hgGlassBtn" onClick={prevTrack} aria-label="上一首">
+            ⏮
+          </button>
           <button
             type="button"
             className="hgGlassBtn on"
-            style={{ padding: "8px 24px", fontSize: "15px" }}
+            style={{ padding: "8px 22px", fontSize: "15px" }}
             onClick={togglePlay}
           >
             {isPlaying ? "⏸ 暂停" : "▶ 播放"}
           </button>
+          <button type="button" className="hgGlassBtn" onClick={nextTrack} aria-label="下一首">
+            ⏭
+          </button>
           <button
             type="button"
             className="hgGlassBtn"
-            onClick={openNeteaseApp}
-            title="拉起网易云音乐客户端"
+            onClick={toggleLoopMode}
+            title={loopMode === "one" ? "当前：单曲循环" : "当前：列表循环"}
           >
-            🎵 打开网易云
+            {loopMode === "one" ? "🔂 单曲" : "🔁 列表"}
           </button>
         </div>
+
+        {/* 音量与网易云 */}
+        <div className="hgMusicVolRow" style={{ marginTop: "10px" }}>
+          <span>音量</span>
+          <input
+            type="range"
+            className="hgMusicRange"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            aria-label="音量"
+          />
+          <span>{Math.round(volume * 100)}%</span>
+        </div>
+
+        <button
+          type="button"
+          className="hgGlassBtn full"
+          style={{ marginTop: "10px" }}
+          onClick={openNeteaseApp}
+          title="拉起网易云音乐客户端"
+        >
+          🎵 打开网易云音乐
+        </button>
       </div>
 
       {/* 导入与外链 */}
@@ -184,21 +202,18 @@ export function MusicModule({ ctx }) {
       <div className="hgConvList">
         <small style={{ opacity: 0.75, padding: "0 4px" }}>播放列表 ({playlist.length})</small>
         {playlist.map((trk) => {
-          const isCur = trk.id === currentId;
+          const isCur = trk.id === currentTrack?.id;
           return (
             <div
               key={trk.id}
               className={"hgGlassCard hgConvRow" + (isCur ? " on" : "")}
               style={{ cursor: "pointer", borderColor: isCur ? "var(--ink)" : undefined }}
-              onClick={() => {
-                setCurrentId(trk.id);
-                setIsPlaying(false);
-              }}
+              onClick={() => playTrack(trk.id)}
             >
               <span style={{ fontSize: "18px" }}>{isCur && isPlaying ? "🔊" : "🎵"}</span>
               <span className="hgConvMeta">
                 <b>{trk.title}</b>
-                <small>{trk.artist} · {trk.type === "preset" ? "内置" : "自选"}</small>
+                <small>{trk.artist} · {trk.type === "preset" ? "内置" : trk.type === "local" ? "本地" : "外链"}</small>
               </span>
               {trk.type !== "preset" && (
                 <button
@@ -206,7 +221,7 @@ export function MusicModule({ ctx }) {
                   className="hgMiniDelBtn"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setPlaylist(playlist.filter((x) => x.id !== trk.id));
+                    removeTrack(trk.id);
                   }}
                 >
                   删
