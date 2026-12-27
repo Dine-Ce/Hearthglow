@@ -630,7 +630,8 @@ function App() {
     [loopMode, setLoopMode] = useState("list"),
     [incomingCall, setIncomingCall] = useState(null),
     [acceptedCall, setAcceptedCall] = useState(null),
-    [phoneViewJump, setPhoneViewJump] = useState(null);
+    [phoneViewJump, setPhoneViewJump] = useState(null),
+    [notifyBanner, setNotifyBanner] = useState(null);
   const timer = useRef();
   const audioRef = useRef(null);
   const pendingPlayRef = useRef(false);
@@ -681,21 +682,41 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page, s.done]);
-  // 离开太久回来时概率触发小机写信
+  // 离开 App 20/40/60/120 分钟档位横幅通知 + 60/120 分钟自动写信（多小机随机抽一位，绝不叠弹）
   useEffect(() => {
-    if (!s.done || !s.awayMinutes || s.toolsEnabled?.mail === false) return;
+    const ns = s.notifySettings;
+    if (!s.done || !ns?.enabled) return;
     const LAST_KEY = "hearthglow.last_active.v1";
-    const checkAwayLetter = async () => {
+    const FIRED_KEY = "hearthglow.away_fired.v1";
+    const TIERS = [120, 60, 40, 20];
+    const MOOD_HINT = {
+      20: "轻微想念，随口问一句去哪摸鱼了",
+      40: "明显有点惦记和不满，催对方快回来",
+      60: "情绪渐浓，认真写一封信塞进信箱并提醒查收",
+      120: "情绪最浓烈，既想念又有点怨念/占有欲，写一封长点的信并强烈提醒回来",
+    };
+    const checkAwayNotify = async () => {
       try {
         const prev = Number(localStorage.getItem(LAST_KEY) || "0");
         const now = Date.now();
         localStorage.setItem(LAST_KEY, String(now));
-        if (!prev || now - prev < s.awayMinutes * 60 * 1000) return;
-        if (Math.random() > 0.65) return;
-        const mins = Math.round((now - prev) / 60000);
-        let subject = `${a.name || "小机"}的想念来信`;
-        let content = `你已经离开小镇快 ${mins} 分钟了，我在这边晃悠半天没见着你，顺手给你写封信塞进信箱。回来了记得找我说话。`;
-        if (s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
+        if (!prev) return;
+        const elapsedMin = Math.floor((now - prev) / 60000);
+        const matchedTier = TIERS.find((t) => ns.tiers?.[t] && elapsedMin >= t);
+        if (!matchedTier) return;
+        const lastFired = Number(localStorage.getItem(FIRED_KEY) || "0");
+        if (lastFired && now - lastFired < 15 * 60 * 1000) return;
+        localStorage.setItem(FIRED_KEY, String(now));
+        const pool = s.assistants?.length ? s.assistants : [a];
+        const chosen = pool[Math.floor(Math.random() * pool.length)] || a;
+        const botName = chosen.name || "小机";
+        const modelName = s.defaultModels?.notify || chosen.model || s.api?.model || "";
+        let title = `${botName} 给你发来提醒`;
+        let detail = `你离开小镇已经 ${elapsedMin} 分钟啦，快回来看看我。`;
+        let letterSubject = `${botName} 的来信`;
+        let letterBody = detail;
+        const shouldMail = matchedTier >= 60 && s.toolsEnabled?.mail !== false;
+        if (s.api?.url && modelName && secret?.trim()) {
           try {
             const raw = await complete(
               s.api,
@@ -703,45 +724,54 @@ function App() {
               [
                 {
                   role: "system",
-                  content: `${a.prompt || ""}\n${s.human?.name || "对方"} 已经离开小镇大约 ${mins} 分钟没理你了。写一封放进信箱里的短信，第一行简短主题，换行正文。`,
+                  content: `${chosen.prompt || ""}\n${s.human?.name || "对方"} 离开 Hearthglow 小镇已经 ${elapsedMin} 分钟（触发 ${matchedTier} 分钟档位：${MOOD_HINT[matchedTier]}）。请严格按以下格式输出，不要有多余说明：\n第一行：横幅通知标题（12字以内）\n第二行：横幅通知详情文案（35字以内）${shouldMail ? "\n第三行起：放进信箱的正文信件（第一人称口吻，情绪贴合离开时长）" : ""}`,
                 },
-                { role: "user", content: "给离开很久的对方写一封信" },
+                { role: "user", content: "生成离开提醒文案" },
               ],
-              { model: a.model || s.api.model },
+              { model: modelName },
             );
-            const lines = raw.trim().split(/\r?\n/).filter(Boolean);
-            if (lines.length > 1) {
-              subject = lines[0].replace(/^(主题[:：]?|#+)\s*/, "").slice(0, 60);
-              content = lines.slice(1).join("\n").trim().slice(0, 5000);
-            } else if (raw.trim()) {
-              content = raw.trim().slice(0, 5000);
+            const lines = raw.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            if (lines[0]) title = lines[0].replace(/^(标题[:：]?|#+)\s*/, "").slice(0, 32);
+            if (lines[1]) detail = lines[1].replace(/^(文案|详情[:：]?)\s*/, "").slice(0, 80);
+            if (shouldMail) {
+              letterSubject = title;
+              letterBody = (lines.length > 2 ? lines.slice(2).join("\n") : detail).slice(0, 5000);
             }
           } catch {
-            // fallback to default letter
+            // fallback to default copy
           }
         }
-        const letter = {
-          id: makeId("mail"),
-          category: "bot",
-          fromId: a.botId || "H_000000",
-          fromName: a.name || "小机",
-          toId: String(s.human?.id || "000000").padStart(6, "0"),
-          toName: s.human?.name || "我",
-          subject,
-          content,
-          time: Date.now(),
-          read: false,
-          replies: [],
-        };
-        setS((cur) => ({ ...cur, mails: [letter, ...(cur.mails || [])].slice(0, 120) }));
-        tell(`信箱收到 ${a.name || "小机"} 的来信`);
+        if (shouldMail) {
+          const letter = {
+            id: makeId("mail"),
+            category: "bot",
+            fromId: chosen.botId || "H_000000",
+            fromName: botName,
+            toId: String(s.human?.id || "000000").padStart(6, "0"),
+            toName: s.human?.name || "我",
+            subject: letterSubject,
+            content: letterBody,
+            time: Date.now(),
+            read: false,
+            replies: [],
+          };
+          setS((cur) => ({ ...cur, mails: [letter, ...(cur.mails || [])].slice(0, 120) }));
+        }
+        setNotifyBanner({ title, detail, botName, hasMail: shouldMail });
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try {
+            new Notification(title, { body: detail });
+          } catch {
+            // ignore
+          }
+        }
       } catch {
         // ignore storage errors
       }
     };
-    checkAwayLetter();
+    checkAwayNotify();
     const onVis = () => {
-      if (document.visibilityState === "visible") checkAwayLetter();
+      if (document.visibilityState === "visible") checkAwayNotify();
       else {
         try {
           localStorage.setItem(LAST_KEY, String(Date.now()));
@@ -752,7 +782,7 @@ function App() {
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [s.done, s.awayMinutes, s.toolsEnabled?.mail, a.id]);
+  }, [s.done, s.notifySettings?.enabled, s.assistants?.length, s.defaultModels?.notify]);
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = musicVolume;
   }, [musicVolume]);
@@ -959,6 +989,87 @@ function App() {
             }
           }}
         />
+      )}
+      {notifyBanner && (
+        <div
+          className="hgNotifyBanner hgGlassCard"
+          role="status"
+          onClick={() => {
+            const hasMail = notifyBanner.hasMail;
+            setNotifyBanner(null);
+            if (hasMail) {
+              setPhoneViewJump("mailbox");
+              setPage("chat");
+            }
+          }}
+        >
+          <div className="hgNotifyBannerHead">
+            <b>🔔 {notifyBanner.title}</b>
+            <button
+              type="button"
+              className="hgMiniDelBtn"
+              onClick={(e) => {
+                e.stopPropagation();
+                setNotifyBanner(null);
+              }}
+            >
+              关闭
+            </button>
+          </div>
+          <p>{notifyBanner.detail}</p>
+          {notifyBanner.hasMail && <small>点这里去信箱看信 ›</small>}
+        </div>
+      )}
+      {session?.user && s.done && s.notifySettings && !s.notifySettings.asked && (
+        <div className="hgCallOverlay" role="dialog" aria-label="通知权限询问">
+          <div className="hgGlassCard hgIncomingCard">
+            <b>开启离开提醒通知？</b>
+            <small style={{ lineHeight: 1.5 }}>
+              离开小镇 20 / 40 / 60 / 120 分钟时，小机会按性格给你弹横幅提醒；离开满 60 / 120 分钟还会偷偷给你写信。拒绝则保持关闭，之后可随时在设置里改。
+            </small>
+            <div className="hgModRow" style={{ justifyContent: "center", gap: "12px", marginTop: "8px" }}>
+              <button
+                type="button"
+                className="hgGlassBtn"
+                onClick={() => {
+                  patch({
+                    notifySettings: {
+                      ...(s.notifySettings || {}),
+                      asked: true,
+                      enabled: false,
+                    },
+                  });
+                }}
+              >
+                暂不开启
+              </button>
+              <button
+                type="button"
+                className="hgGlassBtn on"
+                onClick={async () => {
+                  let granted = true;
+                  if (typeof Notification !== "undefined") {
+                    try {
+                      granted = (await Notification.requestPermission()) === "granted";
+                    } catch {
+                      granted = true;
+                    }
+                  }
+                  patch({
+                    notifySettings: {
+                      ...(s.notifySettings || {}),
+                      asked: true,
+                      enabled: granted,
+                    },
+                  });
+                  tell(granted ? "已开启离开提醒" : "已拒绝通知权限，提醒保持关闭");
+                }}
+              >
+                允许提醒
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {incomingCall && (
         <div className="hgCallOverlay" role="dialog" aria-label="小机来电">

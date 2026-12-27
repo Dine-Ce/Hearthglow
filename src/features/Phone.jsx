@@ -18,7 +18,7 @@ import {
 import { MemoryWorldbookModule } from "./MemoryWorldbook.jsx";
 import { MusicModule } from "./MusicModule.jsx";
 import { MailboxModule, WishModule, CallModule } from "./CommModules.jsx";
-import { Account } from "./Account.jsx";
+import { SettingsModule } from "./SettingsModule.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -584,84 +584,7 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
         {appId === "recorder" && <RecorderModule ctx={ctx} />}
         {appId === "anniversary" && <AnniversaryModule ctx={ctx} />}
 
-        {appId === "settings" && (
-          <div className="hgShellSettings">
-            <small>生图接口（留空默认复用聊天 API 地址）</small>
-            <input
-              className="hgSettingInput"
-              placeholder={s.api?.url || "https://example.com/v1"}
-              value={s.imageApi?.url || ""}
-              onChange={(e) => patch({ imageApi: { ...(s.imageApi || {}), url: e.target.value.trim() } })}
-            />
-            <input
-              className="hgSettingInput"
-              placeholder="生图模型名（默认 gpt-image-1）"
-              value={s.imageApi?.model || ""}
-              onChange={(e) => patch({ imageApi: { ...(s.imageApi || {}), model: e.target.value.trim() } })}
-            />
-            <small>
-              小机朋友圈带图概率：{Math.round((s.momentImageChance ?? 0.35) * 100)}%
-            </small>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={Math.round((s.momentImageChance ?? 0.35) * 100)}
-              onChange={(e) => patch({ momentImageChance: Number(e.target.value) / 100 })}
-            />
-            <small>语音接口（留空默认复用聊天 API 地址）</small>
-            <input
-              className="hgSettingInput"
-              placeholder={s.api?.url || "https://example.com/v1"}
-              value={s.voiceApi?.url || ""}
-              onChange={(e) => patch({ voiceApi: { ...(s.voiceApi || {}), url: e.target.value.trim() } })}
-            />
-            <input
-              className="hgSettingInput"
-              placeholder="语音模型（默认 tts-1）"
-              value={s.voiceApi?.model || ""}
-              onChange={(e) => patch({ voiceApi: { ...(s.voiceApi || {}), model: e.target.value.trim() } })}
-            />
-            <small>聊天时小机留录音概率：{Math.round((s.recordChance ?? 0.2) * 100)}%</small>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="5"
-              value={Math.round((s.recordChance ?? 0.2) * 100)}
-              onChange={(e) => patch({ recordChance: Number(e.target.value) / 100 })}
-            />
-            <small>离开太久自动触发小机写信</small>
-            <div className="hgThemeGrid">
-              {[
-                [0, "关闭"],
-                [20, "20 分钟"],
-                [40, "40 分钟"],
-                [60, "60 分钟"],
-                [120, "120 分钟"],
-              ].map(([mins, label]) => (
-                <button
-                  key={mins}
-                  type="button"
-                  className={"hgGlassBtn" + ((s.awayMinutes ?? 60) === mins ? " on" : "")}
-                  onClick={() => patch({ awayMinutes: mins })}
-                >
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-            <small>云端账号与存档</small>
-            <Account ctx={ctx} />
-            <button
-              type="button"
-              className="hgGlassBtn full"
-              onClick={() => setPanel("settings")}
-            >
-              打开小镇总设置
-            </button>
-          </div>
-        )}
+        {appId === "settings" && <SettingsModule ctx={ctx} />}
 
         {appId === "wish" && <WishModule ctx={ctx} />}
       </section>

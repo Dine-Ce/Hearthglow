@@ -245,13 +245,38 @@ export function fresh() {
     memories: [],
     worldBooks: [],
     toolsEnabled: {
-      memo: true,
+      imageGen: true,
+      browser: true,
+      timeTemp: true,
+      call: true,
+      clipboard: false,
+      tts: true,
+      calculator: true,
+      screenTime: false,
+      location: false,
       diary: true,
-      recorder: true,
+      moments: true,
+      memo: true,
       anniversary: true,
+      listenTogether: true,
       forum: true,
       mail: true,
-      call: true,
+      appControl: false,
+      recorder: true,
+    },
+    providers: [],
+    defaultModels: {
+      chat: "",
+      image: "",
+      tts: "",
+      search: "",
+      notify: "",
+      summary: "",
+    },
+    notifySettings: {
+      asked: false,
+      enabled: false,
+      tiers: { 20: true, 40: true, 60: true, 120: true },
     },
     forumPosts: [],
     memos: [],
@@ -479,13 +504,55 @@ export function importSave(raw) {
   s.recordChance = clamp(raw.recordChance, 0, 1, 0.2);
   const te = obj(raw.toolsEnabled);
   s.toolsEnabled = {
-    memo: te.memo !== false,
+    imageGen: te.imageGen !== false,
+    browser: te.browser !== false,
+    timeTemp: te.timeTemp !== false,
+    call: te.call !== false,
+    clipboard: te.clipboard === true,
+    tts: te.tts !== false,
+    calculator: te.calculator !== false,
+    screenTime: te.screenTime === true,
+    location: te.location === true,
     diary: te.diary !== false,
-    recorder: te.recorder !== false,
+    moments: te.moments !== false,
+    memo: te.memo !== false,
     anniversary: te.anniversary !== false,
+    listenTogether: te.listenTogether !== false,
     forum: te.forum !== false,
     mail: te.mail !== false,
-    call: te.call !== false,
+    appControl: te.appControl === true,
+    recorder: te.recorder !== false,
+  };
+  s.providers = (Array.isArray(raw.providers) ? raw.providers : [])
+    .filter((p) => p && typeof p.id === "string" && typeof p.name === "string")
+    .slice(0, 20)
+    .map((p) => ({
+      id: str(p.id, 40),
+      name: str(p.name, 40),
+      url: str(p.url, 1024),
+      models: Array.isArray(p.models) ? p.models.filter((m) => typeof m === "string").slice(0, 100) : [],
+      active: p.active === true,
+    }));
+  const dm = obj(raw.defaultModels);
+  s.defaultModels = {
+    chat: str(dm.chat, 150),
+    image: str(dm.image, 150),
+    tts: str(dm.tts, 150),
+    search: str(dm.search, 150),
+    notify: str(dm.notify, 150),
+    summary: str(dm.summary, 150),
+  };
+  const ns = obj(raw.notifySettings);
+  const nt = obj(ns.tiers);
+  s.notifySettings = {
+    asked: ns.asked === true,
+    enabled: ns.enabled === true,
+    tiers: {
+      20: nt[20] !== false,
+      40: nt[40] !== false,
+      60: nt[60] !== false,
+      120: nt[120] !== false,
+    },
   };
   s.forumPosts = (Array.isArray(raw.forumPosts) ? raw.forumPosts : [])
     .filter((p) => p && typeof p.id === "string" && typeof p.content === "string")

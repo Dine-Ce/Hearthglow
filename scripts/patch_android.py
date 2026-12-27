@@ -93,7 +93,37 @@ def patch_signing():
             f.write(g)
         print("Patched build.gradle with fixed signing keystore")
 
+MANIFEST_PATH = "android/app/src/main/AndroidManifest.xml"
+
+REQUIRED_PERMS = [
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.VIBRATE",
+]
+
+def patch_manifest():
+    if not os.path.exists(MANIFEST_PATH):
+        print("AndroidManifest.xml not found")
+        return
+    with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
+        xml = f.read()
+    added = 0
+    for perm in REQUIRED_PERMS:
+        if perm not in xml:
+            tag = f'    <uses-permission android:name="{perm}" />\n'
+            xml = xml.replace("<application", tag + "    <application", 1)
+            added += 1
+    if added:
+        with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
+            f.write(xml)
+        print(f"Patched AndroidManifest.xml with {added} permissions")
+
 if __name__ == "__main__":
     patch_styles()
     patch_main_activity()
     patch_signing()
+    patch_manifest()

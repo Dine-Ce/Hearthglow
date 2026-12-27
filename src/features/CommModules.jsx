@@ -28,8 +28,6 @@ export function MailboxModule({ ctx }) {
   const [tab, setTab] = useState("system"); // system | bot | neighbor
   const [activeMailId, setActiveMailId] = useState(null);
   const [composing, setComposing] = useState(false);
-  const [toKind, setToKind] = useState("bot"); // bot | neighbor
-  const [toNeighbor, setToNeighbor] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [replyText, setReplyText] = useState("");
@@ -129,15 +127,14 @@ export function MailboxModule({ ctx }) {
     e.preventDefault();
     const cleanBody = body.trim();
     if (!cleanBody || busy) return;
-    const cleanSubject = subject.trim() || (toKind === "bot" ? `写给 ${a.name || "小机"} 的信` : "写给邻居的信");
-    const category = toKind === "bot" ? "bot" : "neighbor";
-    const targetName = toKind === "bot" ? (a.name || "小机") : (toNeighbor.trim() || "小镇邻居");
+    const cleanSubject = subject.trim() || `写给 ${a.name || "小机"} 的信`;
+    const targetName = a.name || "小机";
     const newMail = {
       id: makeId("mail"),
-      category,
+      category: "bot",
       fromId: humanId,
       fromName: s.human?.name || "我",
-      toId: toKind === "bot" ? (a.botId || "H_000000") : targetName,
+      toId: a.botId || "H_000000",
       toName: targetName,
       subject: cleanSubject.slice(0, 80),
       content: cleanBody.slice(0, 6000),
@@ -150,13 +147,12 @@ export function MailboxModule({ ctx }) {
     setComposing(false);
     setSubject("");
     setBody("");
-    setToNeighbor("");
-    setTab(category);
+    setTab("bot");
     setActiveMailId(newMail.id);
     tell?.(`信件已寄给 ${targetName}`);
 
     // 写给小机且配置了 API 时，自动生成小机回信
-    if (toKind === "bot" && s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
+    if (s.api?.url && (a.model || s.api?.model) && secret?.trim()) {
       setBusy(true);
       try {
         const reply = await complete(
@@ -325,30 +321,7 @@ export function MailboxModule({ ctx }) {
 
       {composing && (
         <form className="hgModCard" onSubmit={handleComposeSubmit}>
-          <div className="hgModRow">
-            <button
-              type="button"
-              className={"hgGlassBtn" + (toKind === "bot" ? " on" : "")}
-              onClick={() => setToKind("bot")}
-            >
-              寄给 {a.name || "小机"}
-            </button>
-            <button
-              type="button"
-              className={"hgGlassBtn" + (toKind === "neighbor" ? " on" : "")}
-              onClick={() => setToKind("neighbor")}
-            >
-              寄给邻居
-            </button>
-          </div>
-          {toKind === "neighbor" && (
-            <input
-              className="hgSettingInput"
-              placeholder="收件邻居昵称或玩家 ID"
-              value={toNeighbor}
-              onChange={(e) => setToNeighbor(e.target.value)}
-            />
-          )}
+          <small style={{ opacity: 0.78 }}>收件人：{a.name || "小机"}</small>
           <input
             className="hgSettingInput"
             placeholder="信件主题（可选）"
