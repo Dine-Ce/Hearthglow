@@ -255,7 +255,7 @@ export function Town({ ctx }) {
   const minScale = street ? 0.42 : 0.52;
   const maxScale = 2.0;
 
-  const currentVisit = visitingTarget || VISIT.sweetie_000001;
+  const currentVisit = visitingTarget;
   const activeCottageId = visiting
     ? currentVisit.id
     : a.cottageId || "sweetie_000000";
@@ -1136,7 +1136,7 @@ export function Ledger({ s }) {
 }
 
 export function Visit({ ctx }) {
-  const [code, setCode] = useState("sweetie_000001");
+  const [code, setCode] = useState("");
   const [checking, setChecking] = useState(false);
   const { setPanel, setArea, tell, setVisitingTarget, session } = ctx;
   return (
@@ -1146,11 +1146,10 @@ export function Visit({ ctx }) {
         小屋 ID
         <input
           value={code}
-          placeholder="sweetie_000001"
+          placeholder="sweetie_000000"
           onChange={(e) => setCode(e.target.value.trim())}
         />
       </label>
-      <small>示例编号：sweetie_000001（栗子的小院）</small>
       <button
         className="primary"
         disabled={checking}

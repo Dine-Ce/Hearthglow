@@ -122,38 +122,7 @@ export const HOUSE_STYLES = [
   { id: "house_2", name: "和风瓦顶小屋", price: 200 },
   { id: "house_3", name: "原木露台别墅", price: 200 },
 ];
-export const VISIT = {
-  sweetie_000001: {
-    id: "sweetie_000001",
-    name: "栗子的小院",
-    houseStyle: "house_2",
-    streetName: "栗子的街区",
-    furniture: [
-      { id: "plant", x: 28, y: 72 },
-      { id: "lamp", x: 70, y: 68 },
-    ],
-  },
-  sweetie_00000001: {
-    id: "sweetie_000001",
-    name: "栗子的小院",
-    houseStyle: "house_2",
-    streetName: "栗子的街区",
-    furniture: [
-      { id: "plant", x: 28, y: 72 },
-      { id: "lamp", x: 70, y: 68 },
-    ],
-  },
-  GLOW27: {
-    id: "sweetie_000001",
-    name: "栗子的小院",
-    houseStyle: "house_2",
-    streetName: "栗子的街区",
-    furniture: [
-      { id: "plant", x: 28, y: 72 },
-      { id: "lamp", x: 70, y: 68 },
-    ],
-  },
-};
+export const VISIT = {};
 export const FIELDS = {
   persona: "人设卡",
   memory: "长期记忆",

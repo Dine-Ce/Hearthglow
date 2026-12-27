@@ -123,16 +123,29 @@ function HtmlArtCard({ code, html, lang }) {
     <div className="hgHtmlCard">
       <div className="hgHtmlHead">
         <span>{lang === "svg" ? "SVG 画作" : "HTML 画作"}</span>
-        <button
-          type="button"
-          className="hgHtmlToggle"
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowCode((v) => !v);
-          }}
-        >
-          {showCode ? "看画面" : "看代码"}
-        </button>
+        <div className="hgModMiniBtns">
+          <button
+            type="button"
+            className="hgGlassBtn hgMiniChatBtn"
+            onClick={() => {
+              setActiveContactId(c.id);
+              setView("contactChat");
+            }}
+          >
+            聊天
+          </button>
+          <button
+            type="button"
+            className="hgMiniDelBtn"
+            style={{ color: "#d94b4b", borderColor: "#e58282" }}
+            onClick={() => {
+              patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
+              tell?.(`已将 ${c.name} 从通讯录删除`);
+            }}
+          >
+            删除
+          </button>
+        </div>
       </div>
       {showCode ? (
         <pre className="hgHtmlCode" onClick={(e) => e.stopPropagation()}>{code}</pre>
@@ -389,11 +402,12 @@ export function MessagesApp({ ctx, onBack }) {
         name: searchName.trim() || (isBot ? `小机 ${id.slice(-4)}` : `居民 ${id.slice(-4)}`),
         note: isBot ? `邻居小屋：${verified.cottage_id}` : `小屋：${verified.cottage_id} · 不耗 token`,
         messages: [],
+        status: "pending",
       };
       patch({ contacts: [next, ...(s.contacts || [])] });
       setSearchId("");
       setSearchName("");
-      tell?.(`已通过云端验证加入通讯录：${next.name}`);
+      tell?.(`已发出加好友申请给：${next.name}`);
     } catch (err) {
       tell?.(err.message || "查询失败，请检查网络");
     } finally {
@@ -957,16 +971,29 @@ export function MessagesApp({ ctx, onBack }) {
               >
                 {compressing ? "压缩中…" : "压缩上下文"}
               </button>
-              <button
-                type="button"
-                className="hgGlassBtn"
-                onClick={() => {
-                  setCardTab("api");
-                  setShowCardModal(true);
-                }}
-              >
-                接口/Key
-              </button>
+              <div className="hgModMiniBtns">
+                <button
+                  type="button"
+                  className="hgGlassBtn hgMiniChatBtn"
+                  onClick={() => {
+                    setActiveContactId(c.id);
+                    setView("contactChat");
+                  }}
+                >
+                  聊天
+                </button>
+                <button
+                  type="button"
+                  className="hgMiniDelBtn"
+                  style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                  onClick={() => {
+                    patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
+                    tell?.(`已将 ${c.name} 从通讯录删除`);
+                  }}
+                >
+                  删除
+                </button>
+              </div>
               <button
                 type="button"
                 className="hgGlassBtn"
@@ -1479,16 +1506,29 @@ export function MessagesApp({ ctx, onBack }) {
                   <small>{bot.botId || "H_000000"} · {bot.id === s.active ? "当前正聊" : "自家小机"}</small>
                 </span>
                 <div className="hgModMiniBtns">
-                  <button
-                    type="button"
-                    className={"hgGlassBtn hgMiniChatBtn" + (bot.id === s.active ? " on" : "")}
-                    onClick={() => {
-                      patch({ active: bot.id });
-                      setView("botChat");
-                    }}
-                  >
-                    {bot.id === s.active ? "正在聊" : "切换"}
-                  </button>
+                  <div className="hgModMiniBtns">
+                    <button
+                      type="button"
+                      className="hgGlassBtn hgMiniChatBtn"
+                      onClick={() => {
+                        setActiveContactId(c.id);
+                        setView("contactChat");
+                      }}
+                    >
+                      聊天
+                    </button>
+                    <button
+                      type="button"
+                      className="hgMiniDelBtn"
+                      style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                      onClick={() => {
+                        patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
+                        tell?.(`已将 ${c.name} 从通讯录删除`);
+                      }}
+                    >
+                      删除
+                    </button>
+                  </div>
                   {s.assistants.length > 1 && (
                     <button
                       type="button"
@@ -1511,16 +1551,29 @@ export function MessagesApp({ ctx, onBack }) {
                   <b>{c.name}</b>
                   <small>{c.id} · {c.kind === "bot" ? "别人家小机" : "玩家好友"}</small>
                 </span>
-                <button
-                  type="button"
-                  className="hgGlassBtn hgMiniChatBtn"
-                  onClick={() => {
-                    setActiveContactId(c.id);
-                    setView("contactChat");
-                  }}
-                >
-                  私聊
-                </button>
+                <div className="hgModMiniBtns">
+                  <button
+                    type="button"
+                    className="hgGlassBtn hgMiniChatBtn"
+                    onClick={() => {
+                      setActiveContactId(c.id);
+                      setView("contactChat");
+                    }}
+                  >
+                    聊天
+                  </button>
+                  <button
+                    type="button"
+                    className="hgMiniDelBtn"
+                    style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                    onClick={() => {
+                      patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
+                      tell?.(`已将 ${c.name} 从通讯录删除`);
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1553,16 +1606,29 @@ export function MessagesApp({ ctx, onBack }) {
             </div>
           </form>
 
-          <button
-            type="button"
-            className="hgGlassBtn full"
-            disabled={botPosting}
-            onClick={triggerBotMoment}
-          >
-            {botPosting
-              ? "小机正在发动态…"
-              : `让 ${a.name || "小机"} 发一条动态（${Math.round((s.momentImageChance ?? 0.35) * 100)}% 概率带生成图）`}
-          </button>
+          <div className="hgModMiniBtns">
+            <button
+              type="button"
+              className="hgGlassBtn hgMiniChatBtn"
+              onClick={() => {
+                setActiveContactId(c.id);
+                setView("contactChat");
+              }}
+            >
+              聊天
+            </button>
+            <button
+              type="button"
+              className="hgMiniDelBtn"
+              style={{ color: "#d94b4b", borderColor: "#e58282" }}
+              onClick={() => {
+                patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
+                tell?.(`已将 ${c.name} 从通讯录删除`);
+              }}
+            >
+              删除
+            </button>
+          </div>
 
           <div className="hgConvList">
             {!(s.moments || []).length && (
