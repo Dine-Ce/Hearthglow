@@ -8,11 +8,12 @@ import {
   verifyEmailOtp,
   updateUserPassword,
   downloadCloudSave,
+  claimTownIdentity,
 } from "../supabase.js";
 
 // 进游戏前的统一淡紫卡片：登录（邮箱+密码） / 注册（邮箱+验证码+设置密码）
 export function AuthGate({ ctx }) {
-  const { setSession, restore, tell } = ctx;
+  const { setSession, setS, restore, tell } = ctx;
   const [mode, setMode] = useState("login"); // login | register
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,15 +34,40 @@ export function AuthGate({ ctx }) {
 
   async function afterLogin(sess, welcomeMsg) {
     setSession(sess);
+    let identity = null;
+    try {
+      identity = await claimTownIdentity(sess);
+    } catch {
+      // 网络波动或尚未执行 SQL 时先不阻断登录
+    }
+    const applyIdentity = (saveObj) => {
+      if (!identity?.human_id) return saveObj;
+      const next = { ...saveObj, human: { ...saveObj.human, id: identity.human_id } };
+      if (Array.isArray(next.assistants) && next.assistants.length > 0) {
+        next.assistants = next.assistants.map((bot, idx) =>
+          idx === 0
+            ? {
+                ...bot,
+                cottageId: identity.cottage_id || bot.cottageId,
+                botId: identity.initial_bot_id || bot.botId,
+              }
+            : bot,
+        );
+      }
+      return next;
+    };
     try {
       const row = await downloadCloudSave(sess);
       if (row?.save_data) {
-        restore(importSave(row.save_data));
+        restore(applyIdentity(importSave(row.save_data)));
         tell("欢迎回来，已同步云端小镇");
         return;
       }
     } catch {
       // 云端暂无存档或网络波动时保留本地进度
+    }
+    if (identity?.human_id && setS) {
+      setS((prev) => applyIdentity(prev));
     }
     tell(welcomeMsg);
   }

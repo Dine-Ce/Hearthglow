@@ -158,7 +158,7 @@ export async function uploadCloudSave(session, saveObj) {
     throw new Error("请先登录邮箱账号");
   }
   const activeA = saveObj.assistants?.find((x) => x.id === saveObj.active) || saveObj.assistants?.[0];
-  const cottageId = activeA?.cottageId || "sweetie_00000000";
+  const cottageId = activeA?.cottageId || "sweetie_000000";
   const payload = {
     user_id: session.user.id,
     cottage_id: cottageId,
@@ -193,4 +193,19 @@ export async function downloadCloudSave(session) {
   const data = await parseJson(res);
   if (!res.ok) throw new Error(formatError(data, `云端读取失败 (${res.status})`));
   return Array.isArray(data) && data.length > 0 ? data[0] : null;
+}
+
+// 向云端发号器领取全服唯一的玩家 ID / 小屋 ID / 初始小机 ID
+export async function claimTownIdentity(session) {
+  if (!session?.access_token || !session?.user?.id) {
+    throw new Error("请先登录邮箱账号");
+  }
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_town_identity`, {
+    method: "POST",
+    headers: authHeaders(session.access_token),
+    body: JSON.stringify({}),
+  });
+  const data = await parseJson(res);
+  if (!res.ok) throw new Error(formatError(data, `领号失败 (${res.status})`));
+  return data;
 }
