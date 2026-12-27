@@ -687,13 +687,13 @@ input[type="range"] {
   width: 100%;
   animation: breathe 3s ease-in-out infinite;
   transform-origin: center bottom;
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1);
 }
 .draggable.squish .dragBody {
-  transform: scale(1.18, 0.82) translateY(6px);
+  transform: scale(1.06, 0.94) translateY(2px);
 }
 .draggable.squish-release .dragBody {
-  transform: scale(0.92, 1.1) translateY(-4px);
+  transform: scale(0.98, 1.02) translateY(-1px);
 }
 .draggable.person.walking:not(.held) .dragBody {
   animation: walkBounce 0.42s ease-in-out infinite;
@@ -3380,11 +3380,34 @@ main.townFull.isStreet {
   pointer-events: auto;
   cursor: pointer;
 }
-/* 全屏换装页 */
+/* 全屏换装页（跟随小手机主题颜色） */
 main.onboarding.fullStage.dressFull {
   position: fixed;
   inset: 0;
   z-index: 30;
+  background: var(--pg-bg-a, var(--bg));
+}
+main.onboarding.fullStage.dressFull .dollStage {
+  background-color: var(--pg-bg-b, var(--soft));
+  background-image:
+    radial-gradient(#ffffffcc 2.5px, transparent 2.9px),
+    linear-gradient(180deg, var(--pg-bg-c, #f8f6fc) 0%, var(--pg-bg-b, #e9e2f3) 100%);
+}
+main.onboarding.fullStage.dressFull .studioDrawer {
+  background: var(--pg-bg-c, var(--card));
+  border-top: 1.5px solid var(--pg-border-lo, var(--line));
+  box-shadow: 0 -8px 24px var(--pg-shadow, #b8a8cf22);
+}
+main.onboarding.fullStage.dressFull .partTabs button {
+  color: var(--pg-sub, var(--faint));
+  background: var(--pg-bg-a, var(--soft));
+  border-color: var(--pg-border-lo, var(--line));
+}
+main.onboarding.fullStage.dressFull .partTabs .on {
+  background: var(--pg-bg-b, var(--soft));
+  color: var(--pg-ink, var(--ink));
+  border-color: var(--pg-accent, var(--accent));
+  box-shadow: 0 2px 0 var(--pg-shadow, #bfb0d644);
 }
 .dressFullTop {
   position: fixed;
@@ -3398,12 +3421,163 @@ main.onboarding.fullStage.dressFull {
   gap: 10px;
 }
 .dressTargetSeg {
-  background: #fffdf8e8;
+  background: var(--pg-bg-c, #fffdf8e8);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1.5px solid #dfd5ec;
-  box-shadow: 0 3px 10px #58466e1a;
+  border: 1.5px solid var(--pg-border-lo, var(--line));
+  box-shadow: 0 3px 10px var(--pg-shadow, #58466e1a);
   min-width: 164px;
+}
+
+/* 我的：可点击翻转居民证卡片（跟随小手机主题颜色） */
+.meCardOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(24, 18, 34, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fadeIn 0.2s ease;
+}
+.meCardStage {
+  position: relative;
+  width: min(100%, 386px);
+  perspective: 1100px;
+  cursor: pointer;
+}
+.meCardFlipper {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.meCardFlipper.isFlipped {
+  transform: rotateY(180deg);
+}
+.meCardFace {
+  width: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.meCardBack {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+.themedIdCard {
+  background:
+    radial-gradient(var(--pg-border-lo, #efeaf6) 1.3px, transparent 1.7px),
+    linear-gradient(155deg, var(--pg-bg-c, #fdfcff) 0%, var(--pg-bg-b, #f1ecf8) 100%);
+  background-size: 14px 14px, 100% 100%;
+  border-color: var(--pg-border-lo, #d9cfe8);
+  box-shadow:
+    0 0 0 4px var(--pg-bg-c, #fcfbff),
+    0 0 0 5.5px var(--pg-border-lo, #ded5ec),
+    0 18px 38px var(--pg-shadow, rgba(40, 26, 62, 0.28));
+  color: var(--pg-ink, #4f4162);
+  min-height: 268px;
+  justify-content: space-between;
+}
+.themedIdCard .laceCorner {
+  border-color: var(--pg-accent, #c7b5de);
+  opacity: 0.65;
+}
+.themedIdCard .idCardHead {
+  border-bottom-color: var(--pg-border-lo, #d8cde7);
+}
+.themedIdCard .idBrand {
+  color: var(--pg-ink, #594d6c);
+}
+.themedIdCard .idSub,
+.themedIdCard .idLabel,
+.themedIdCard .idSeal {
+  color: var(--pg-sub, #8c7fa0);
+}
+.themedIdCard .idStamp,
+.themedIdCard .idNumRow {
+  background: var(--pg-bg-a, #ebe4f4);
+  border-color: var(--pg-border-lo, #d4c8e4);
+  color: var(--pg-accent, #776691);
+}
+.themedIdCard .idNumTag {
+  background: var(--pg-accent, #776691);
+  color: #fff;
+}
+.themedIdCard .idNumVal {
+  color: var(--pg-ink, #594d6c);
+}
+.meCardNameBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid var(--pg-border-lo, #dcd2eb);
+}
+.meCardNameVal {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--pg-ink, #4f4162);
+  word-break: break-all;
+}
+.meBackList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+.meBackRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--pg-border-lo, #dcd2eb);
+}
+.meBackVal {
+  font-size: 13.5px;
+  color: var(--pg-ink, #4f4162);
+  word-break: break-all;
+  text-align: right;
+}
+.meBackSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--pg-border-lo, #dcd2eb);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--pg-ink, #4f4162);
+  cursor: pointer;
+}
+.meBackSwitch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pg-accent, #776691);
+}
+.meCardCloseBtn {
+  margin: 16px auto 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--pg-ink, #4f4162);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
 }
 /* 金币获取说明 */
 .coinGuideList {

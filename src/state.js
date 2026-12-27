@@ -218,6 +218,7 @@ export function fresh() {
       },
     ],
     active: "01",
+    townBotId: "01",
     api: { url: "", model: "" },
     imageApi: { url: "", model: "" },
     voiceApi: { url: "", model: "", voice: "alloy" },
@@ -379,6 +380,7 @@ export function importSave(raw) {
     look: safeLook(raw.human.look),
   };
   s.active = seen.has(raw.active) ? raw.active : s.assistants[0].id;
+  s.townBotId = seen.has(raw.townBotId) ? raw.townBotId : s.active;
   s.step = Math.trunc(clamp(raw.step, 0, 6));
   s.done = raw.done === true;
   s.api = { url: str(raw.api?.url, 1024), model: str(raw.api?.model, 150) };

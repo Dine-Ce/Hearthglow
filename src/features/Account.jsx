@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { I } from "../art/Art.jsx";
+import { LaceAvatarFrame } from "../Avatar.jsx";
 import { importSave } from "../state.js";
 import {
   signUpWithEmail,
@@ -22,7 +23,7 @@ export function Account({ ctx }) {
   const [busy, setBusy] = useState(false);
   const [syncInfo, setSyncInfo] = useState("");
 
-  const cottageId = a?.cottageId || "sweetie_000000";
+  const playerId = String(s.human?.id || "000000").padStart(6, "0");
 
   async function withSessionRetry(fn) {
     try {
@@ -148,7 +149,7 @@ export function Account({ ctx }) {
         <div className="accountCard">
           <span className="eyebrow">已登录 · 云端账号</span>
           <b className="accountEmail">{session.user.email}</b>
-          <small>小屋编号：{cottageId}</small>
+          <small>玩家 ID：{playerId}</small>
           {syncInfo && <small>{syncInfo}</small>}
         </div>
         <div className="row">
@@ -286,6 +287,173 @@ export function Account({ ctx }) {
       <small className="caption">
         登录后可将本地小屋、装扮和记忆同步到云端（不含 API Key）
       </small>
+    </div>
+  );
+}
+
+export function ResidentCardModal({ ctx, close }) {
+  const { s, patch, session, tell } = ctx;
+  const [flipped, setFlipped] = useState(false);
+  const human = s.human || {};
+  const displayId = String(human.id || "000000").padStart(6, "0");
+  const email = session?.user?.email || "未绑定邮箱";
+  const showNames = s.showNames !== false;
+
+  function handleAvatarPick(file) {
+    if (!file || !file.type.startsWith("image/")) {
+      tell?.("请选择图片文件");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      tell?.("图片太大了，换一张小一点的吧");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx2d = canvas.getContext("2d");
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx2d.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        patch({ human: { ...human, avatar: canvas.toDataURL("image/jpeg", 0.84) } });
+        tell?.("头像已更新");
+      };
+      img.onerror = () => tell?.("无法识别图片");
+      img.src = reader.result;
+    };
+    reader.onerror = () => tell?.("读取图片失败");
+    reader.readAsDataURL(file);
+  }
+
+  return (
+    <div className="meCardOverlay" onClick={close}>
+      <div
+        className="meCardStage"
+        onClick={(e) => {
+          e.stopPropagation();
+          setFlipped((f) => !f);
+        }}
+      >
+        <div className={"meCardFlipper" + (flipped ? " isFlipped" : "")}>
+          {/* 正面：头像、昵称、ID */}
+          <div className="meCardFace meCardFront">
+            <div className="idCardBody themedIdCard">
+              <span className="laceCorner tl" aria-hidden="true" />
+              <span className="laceCorner tr" aria-hidden="true" />
+              <span className="laceCorner bl" aria-hidden="true" />
+              <span className="laceCorner br" aria-hidden="true" />
+
+              <div className="idCardHead">
+                <div className="idHeadLeft">
+                  <span className="idBrand">Hearthglow</span>
+                  <span className="idSub">小镇居民证 · Resident Card</span>
+                </div>
+                <span className="idStamp">
+                  <I n="spark" size={12} />
+                  NO.{displayId}
+                </span>
+              </div>
+
+              <div className="idCardMain">
+                <div
+                  className="idAvatarCol"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <LaceAvatarFrame src={human.avatar} onPick={handleAvatarPick} />
+                </div>
+                <div className="idInfoCol">
+                  <div className="meCardNameBox">
+                    <span className="idLabel">昵称</span>
+                    <strong className="meCardNameVal">
+                      {human.name || "小镇居民"}
+                    </strong>
+                  </div>
+                  <div className="idNumRow">
+                    <span className="idNumTag">ID</span>
+                    <span className="idNumVal">{displayId}</span>
+                  </div>
+                  <div className="idMiniDecor" aria-hidden="true">
+                    <span>♡</span>
+                    <span className="dashLine" />
+                    <span>✿</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="idCardFoot">
+                <span className="idSeal">✦ 点击卡片翻转查看背面</span>
+                <span className="idTinyRibbon">🎀</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 背面：邮箱、ID、显示小人名字开关 */}
+          <div className="meCardFace meCardBack">
+            <div className="idCardBody themedIdCard meCardBackBody">
+              <span className="laceCorner tl" aria-hidden="true" />
+              <span className="laceCorner tr" aria-hidden="true" />
+              <span className="laceCorner bl" aria-hidden="true" />
+              <span className="laceCorner br" aria-hidden="true" />
+
+              <div className="idCardHead">
+                <div className="idHeadLeft">
+                  <span className="idBrand">Resident Info</span>
+                  <span className="idSub">居民档案 · Back Side</span>
+                </div>
+                <span className="idStamp">
+                  <I n="spark" size={12} />
+                  ID {displayId}
+                </span>
+              </div>
+
+              <div className="meBackList">
+                <div className="meBackRow">
+                  <span className="idLabel">绑定邮箱</span>
+                  <strong className="meBackVal">{email}</strong>
+                </div>
+                <div className="meBackRow">
+                  <span className="idLabel">玩家 ID</span>
+                  <strong className="meBackVal">{displayId}</strong>
+                </div>
+                <label
+                  className="meBackSwitch"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <span>地图显示小人名字</span>
+                  <input
+                    type="checkbox"
+                    checked={showNames}
+                    onChange={(e) => patch({ showNames: e.target.checked })}
+                  />
+                </label>
+              </div>
+
+              <div className="idCardFoot">
+                <span className="idSeal">✦ 点击卡片翻回正面</span>
+                <span className="idTinyRibbon">✿</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="meCardCloseBtn"
+          aria-label="关闭卡片"
+          onClick={(e) => {
+            e.stopPropagation();
+            close();
+          }}
+        >
+          <I n="close" size={18} />
+        </button>
+      </div>
     </div>
   );
 }

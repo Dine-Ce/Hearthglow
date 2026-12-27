@@ -196,6 +196,7 @@ export function Town({ ctx }) {
     visitingTarget,
     setVisitingTarget,
   } = ctx;
+  const townBot = s.assistants.find((x) => x.id === (s.townBotId || s.active)) || a;
   const [arrange, setArrange] = useState(false);
   const [snap, setSnap] = useState(true);
   const [me, setMe] = useState({ x: 44, y: 62 });
@@ -606,7 +607,7 @@ export function Town({ ctx }) {
         setPanel("assistant");
       }}
     >
-      {a.name || "小伙伴"}
+      {townBot.name || "小伙伴"}
     </span>
   ) : null;
 
@@ -769,12 +770,12 @@ export function Town({ ctx }) {
                     pos={bot}
                     move={setBot}
                     click={poke}
-                    label={"戳戳" + (a.name || "小伙伴")}
+                    label={"戳戳" + (townBot.name || "小伙伴")}
                     kind={"person " + (street ? "streetPerson" : "yardPerson") + (botWalk.active ? " walking" : "")}
                     style={{ "--walk-dur": `${botWalk.dur}s` }}
                     header={botNameNode}
                   >
-                    <Avatar look={a.look} />
+                    <Avatar look={townBot.look} />
                   </Drag>
                 )}
                 {speech && (
@@ -860,12 +861,12 @@ export function Town({ ctx }) {
                 pos={bot}
                 move={setBot}
                 click={poke}
-                label={"戳戳" + (a.name || "小伙伴")}
+                label={"戳戳" + (townBot.name || "小伙伴")}
                 kind={"person" + (botWalk.active ? " walking" : "")}
                 style={{ "--walk-dur": `${botWalk.dur}s` }}
                 header={botNameNode}
               >
-                <Avatar look={a.look} />
+                <Avatar look={townBot.look} />
               </Drag>
               {speech && (
                 <div className="bubble" role="status">
@@ -877,9 +878,23 @@ export function Town({ ctx }) {
         </div>
       )}
 
-      {/* Top-Right HUD: Coins (left) + Settings (right) */}
-      {/* Top-Right HUD: Coins + Name Toggle */}
+      {/* Top-Right HUD: Coins (+ multi-bot switch when >1 bots) */}
       <div className="hudTopRight">
+        {s.assistants.length > 1 && !visiting && (
+          <button
+            type="button"
+            className="hudPillBtn"
+            style={{ height: "36px", padding: "0 12px", fontSize: "12.5px" }}
+            onClick={() => {
+              const idx = s.assistants.findIndex((x) => x.id === townBot.id);
+              const next = s.assistants[(idx + 1) % s.assistants.length];
+              patch({ townBotId: next.id });
+              tell(`已切换到 ${next.name || "小机"} 的小窝`);
+            }}
+          >
+            <span>切小窝 · {townBot.name || "小机"}</span>
+          </button>
+        )}
         <button
           type="button"
           className="hudCoinPill"
@@ -888,16 +903,6 @@ export function Town({ ctx }) {
         >
           <I n="coin" size={16} />
           <span>{s.coins}</span>
-        </button>
-        <button
-          type="button"
-          className={"hudIconBtn" + (s.showNames !== false ? " on" : "")}
-          aria-label={s.showNames !== false ? "隐藏名字" : "显示名字"}
-          title={s.showNames !== false ? "点击隐藏名字" : "点击显示名字"}
-          style={{ width: "auto", padding: "0 10px", fontSize: "12px", gap: "4px" }}
-          onClick={() => patch({ showNames: s.showNames === false })}
-        >
-          <span>{s.showNames !== false ? "名·显" : "名·隐"}</span>
         </button>
       </div>
 

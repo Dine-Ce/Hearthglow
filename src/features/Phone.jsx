@@ -17,6 +17,7 @@ import {
 } from "./PhoneModules.jsx";
 import { MemoryWorldbookModule } from "./MemoryWorldbook.jsx";
 import { MusicModule } from "./MusicModule.jsx";
+import { Account } from "./Account.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -208,7 +209,7 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
         <span className="hgOrb orb3" />
       </div>
 
-      {/* 顶部返回与主题快切 */}
+      {/* 顶部返回 */}
       <div className="hgPhoneTopBar">
         <button
           type="button"
@@ -218,19 +219,7 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
         >
           <I n="back" size={18} />
         </button>
-        <div className="hgThemeDots" role="group" aria-label="切换小手机色系">
-          {Object.entries(PHONE_THEMES).map(([key, meta]) => (
-            <button
-              key={key}
-              type="button"
-              className={"hgThemeDot" + (phoneTheme === key ? " on" : "")}
-              style={{ background: meta.tint }}
-              title={meta.name}
-              aria-label={meta.name}
-              onClick={() => patch({ phoneTheme: key, phoneCustomColor: "" })}
-            />
-          ))}
-        </div>
+        <span style={{ width: 42 }} aria-hidden="true" />
       </div>
 
       {/* 时间与天气主卡片 */}
@@ -286,26 +275,6 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
           </div>
         </form>
       )}
-
-      {/* 小机状态卡（展示 H_000000 编号） */}
-      <section className="hgGlassCard hgBotMiniCard">
-        <div className="hgBotAvatarGlass">
-          <Avatar look={a.look} />
-        </div>
-        <div className="hgBotMiniText">
-          <div className="hgBotNameRow">
-            <b>{a.name || "未命名小机"}</b>
-          </div>
-          <small>{s.human.name || "小镇居民"} · 在线陪伴</small>
-        </div>
-        <button
-          type="button"
-          className="hgGlassBtn hgMiniChatBtn"
-          onClick={onOpenChat}
-        >
-          聊天
-        </button>
-      </section>
 
       {/* 桌面 App 图标网格 */}
       <section className="hgAppGrid" aria-label="小手机应用">
@@ -661,6 +630,8 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
               value={Math.round((s.recordChance ?? 0.2) * 100)}
               onChange={(e) => patch({ recordChance: Number(e.target.value) / 100 })}
             />
+            <small>云端账号与存档</small>
+            <Account ctx={ctx} />
             <small>后续在这里挂载：其余本地工具开关、默认模型、离开提醒（20/40/60/120 分钟）</small>
             <button
               type="button"

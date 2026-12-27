@@ -29,7 +29,7 @@ import {
 import { PhoneHome, PhoneAppShell } from "./features/Phone.jsx";
 import { MessagesApp } from "./features/Messages.jsx";
 import { APP_VERSION } from "./updater.js";
-import { Account } from "./features/Account.jsx";
+import { Account, ResidentCardModal } from "./features/Account.jsx";
 import { AuthGate } from "./features/AuthGate.jsx";
 import { loadSession } from "./supabase.js";
 import "./style.css";
@@ -720,7 +720,15 @@ function App() {
       ) : (
         <Town ctx={ctx} />
       )}{" "}
-      {panel && (
+      {panel === "me" ? (
+        <ResidentCardModal
+          ctx={ctx}
+          close={() => {
+            setPanel(null);
+            setPreview(null);
+          }}
+        />
+      ) : panel ? (
         <Dialog
           key={panel}
           toast={toast}
@@ -732,7 +740,7 @@ function App() {
         >
           {panes[panel]}
         </Dialog>
-      )}
+      ) : null}
       {toast && !panel && (
         <div className="toast" role="status">
           {toast}
