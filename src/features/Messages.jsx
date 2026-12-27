@@ -167,7 +167,12 @@ function HtmlArtCard({ code, html, lang }) {
 function buildSystemPrompt(s, a, includeMood) {
   const prefs = s.phonePrefs || {};
   const blocks = [
+    a.name ? `你的名字：${a.name}` : "",
+    a.gender ? `你的性别：${a.gender}` : "",
     a.prompt,
+    a.tone ? `【说话语气】\n${a.tone}` : "",
+    a.appearance ? `【外貌设定】\n${a.appearance}` : "",
+    a.extraPrompt ? `【其他提示词】\n${a.extraPrompt}` : "",
     a.contextSummary ? `【早前对话压缩摘要】\n${a.contextSummary}` : "",
     a.lastChat ? `最近一次聊天记录/摘要：\n${a.lastChat}` : "",
     s.memory?.persona,
@@ -321,7 +326,7 @@ export function MessagesApp({ ctx, onBack }) {
   }, [view, a.messages, waiting]);
 
   const activeContact = (s.contacts || []).find((c) => c.id === activeContactId) || null;
-  const currentModel = a.model || s.api?.model || "";
+  const currentModel = a.model || s.defaultModels?.chat || s.api?.model || "";
   const currentEffort = a.reasoningEffort || "default";
 
   function saveMood(e) {
@@ -503,7 +508,8 @@ export function MessagesApp({ ctx, onBack }) {
   }
 
   async function requestReply(historyForBot, botObj = a) {
-    if (!s.api?.url || !(botObj.model || s.api?.model) || !secret?.trim()) {
+    const resolvedModel = botObj.model || s.defaultModels?.chat || s.api?.model || "";
+    if (!s.api?.url || !resolvedModel || !secret?.trim()) {
       tell?.("离线模式：先点右上角模型设置或到接口页填模型和 Key");
       return null;
     }
@@ -532,7 +538,7 @@ export function MessagesApp({ ctx, onBack }) {
       [...(system ? [{ role: "system", content: system }] : []), ...apiMsgs],
       {
         raw: true,
-        model: botObj.model || s.api.model,
+        model: resolvedModel,
         reasoningEffort: botObj.reasoningEffort || "default",
       },
     );
@@ -950,23 +956,18 @@ export function MessagesApp({ ctx, onBack }) {
           >
             <I n="back" size={18} />
           </button>
-          <button
-            type="button"
-            className="hgChatHeadBtn"
-            onClick={() => {
-              setCardTab("persona");
-              setShowCardModal(true);
-            }}
-            title="点击头像编辑角色卡"
-          >
+          <div className="hgChatHeadBtn">
             <span className="hgChatHeadAvatar">
-              <Avatar look={a.look} />
+              {a.avatar ? (
+                <img src={a.avatar} alt={a.name || "小机头像"} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} />
+              ) : (
+                <Avatar look={a.look} />
+              )}
             </span>
             <span className="hgChatHeadMeta">
               <b>{a.name || "未命名小机"}</b>
-              <small>{a.botId || "H_000000"}</small>
             </span>
-          </button>
+          </div>
           <button
             type="button"
             className="hgGlassBtn hgIconOnly"
@@ -1381,15 +1382,7 @@ export function MessagesApp({ ctx, onBack }) {
         <b className="hgAppShellTitle">
           {tab === "list" ? "消息" : tab === "contacts" ? "通讯录" : "朋友圈"}
         </b>
-        <button
-          type="button"
-          className="hgGlassBtn hgIconOnly"
-          aria-label="新增角色卡"
-          onClick={addAssistantCard}
-          title="新增 AI 角色卡"
-        >
-          <I n="plus" size={18} />
-        </button>
+        <span style={{ width: 42 }} aria-hidden="true" />
       </div>
 
       {tab === "list" && (
@@ -1449,7 +1442,11 @@ export function MessagesApp({ ctx, onBack }) {
                   }}
                 >
                   <span className="hgBotAvatarGlass">
-                    <Avatar look={bot.look} />
+                    {bot.avatar ? (
+                      <img src={bot.avatar} alt={bot.name || "小机头像"} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} />
+                    ) : (
+                      <Avatar look={bot.look} />
+                    )}
                   </span>
                   <span className="hgConvMeta">
                     <span className="hgBotNameRow">

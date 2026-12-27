@@ -87,19 +87,37 @@ function Dialog({ title, close, children, toast }) {
   );
 }
 function Dress({ ctx }) {
-  const { s, a, patch, editA, setPage } = ctx;
-  const [target, T] = useState("me");
-  const look = target === "me" ? s.human.look : a.look;
+  const { s, a, patch, setPage, dressReturn, setDressReturn, dressBotId, setDressBotId, setPhoneViewJump } = ctx;
+  const [target, T] = useState(() => (dressBotId ? "bot" : "me"));
+  const targetBot = s.assistants.find((x) => x.id === dressBotId) || a;
+  const look = target === "me" ? s.human.look : targetBot.look;
   const change = (look) =>
-    target === "me" ? patch({ human: { ...s.human, look } }) : editA({ look });
+    target === "me"
+      ? patch({ human: { ...s.human, look } })
+      : patch({
+          assistants: s.assistants.map((x) =>
+            x.id === targetBot.id ? { ...x, look } : x,
+          ),
+        });
+  function handleBack() {
+    const ret = dressReturn;
+    setDressReturn?.("town");
+    setDressBotId?.(null);
+    if (ret === "phoneHome") {
+      setPhoneViewJump?.("home");
+      setPage("chat");
+    } else {
+      setPage("town");
+    }
+  }
   return (
     <main className="onboarding fullStage dressFull">
       <div className="dressFullTop">
         <button
           type="button"
           className="hudIconBtn"
-          aria-label="返回小镇"
-          onClick={() => setPage("town")}
+          aria-label={dressReturn === "phoneHome" ? "返回小手机主页" : "返回小镇"}
+          onClick={handleBack}
         >
           <I n="back" size={20} />
         </button>
@@ -111,7 +129,7 @@ function Dress({ ctx }) {
             className={target === "bot" ? "on" : ""}
             onClick={() => T("bot")}
           >
-            {a.name || "小机"}
+            {targetBot.name || "小机"}
           </button>
         </div>
         <span style={{ width: 40 }} aria-hidden="true" />
@@ -631,7 +649,9 @@ function App() {
     [incomingCall, setIncomingCall] = useState(null),
     [acceptedCall, setAcceptedCall] = useState(null),
     [phoneViewJump, setPhoneViewJump] = useState(null),
-    [notifyBanner, setNotifyBanner] = useState(null);
+    [notifyBanner, setNotifyBanner] = useState(null),
+    [dressReturn, setDressReturn] = useState("town"),
+    [dressBotId, setDressBotId] = useState(null);
   const timer = useRef();
   const audioRef = useRef(null);
   const pendingPlayRef = useRef(false);
@@ -906,6 +926,15 @@ function App() {
     setAcceptedCall,
     phoneViewJump,
     setPhoneViewJump,
+    dressReturn,
+    setDressReturn,
+    dressBotId,
+    setDressBotId,
+    openDressForBot: (botId) => {
+      setDressBotId(botId || a.id);
+      setDressReturn("phoneHome");
+      setPage("dress");
+    },
   };
   const panes = {
     settings: <Settings ctx={ctx} />,

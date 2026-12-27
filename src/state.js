@@ -84,6 +84,7 @@ export const PHONE_APPS = [
   { id: "memo", name: "备忘录", desc: "随手记下想到的小事" },
   { id: "diary", name: "日记", desc: "悄悄写下的私房心事（与小屋同步）" },
   { id: "dress", name: "装扮", desc: "头像、全局配色、质感与聊天显示" },
+  { id: "cards", name: "角色卡", desc: "编辑每只小机的资料、头像、外观与默认模型" },
   { id: "memory", name: "记忆库", desc: "人设、长期记忆分组与世界书" },
   { id: "album", name: "相册", desc: "收藏每一次生成的图片" },
   { id: "music", name: "音乐", desc: "全局不断音歌单与一起听歌词" },
@@ -208,7 +209,12 @@ export function fresh() {
         cottageId: "sweetie_000000",
         botId: "H_000000",
         name: "",
+        gender: "",
+        avatar: "",
         prompt: "",
+        tone: "",
+        appearance: "",
+        extraPrompt: "",
         lastChat: "",
         model: "",
         reasoningEffort: "default",
@@ -353,12 +359,23 @@ export function importSave(raw) {
     const botId = /^H_\d{6}$/.test(rawBotId)
       ? rawBotId
       : `H_${String(i).padStart(6, "0")}`;
+    const rawBotAvatar =
+      typeof a.avatar === "string" &&
+      a.avatar.startsWith("data:image/") &&
+      a.avatar.length < 300000
+        ? a.avatar
+        : "";
     return {
       id,
       cottageId,
       botId,
       name: str(a.name, 32),
+      gender: str(a.gender, 16),
+      avatar: rawBotAvatar,
       prompt: str(a.prompt),
+      tone: str(a.tone, 10000),
+      appearance: str(a.appearance, 10000),
+      extraPrompt: str(a.extraPrompt, 10000),
       lastChat: str(a.lastChat, 4000),
       model: str(a.model, 150),
       reasoningEffort: ["default", "low", "medium", "high"].includes(a.reasoningEffort)

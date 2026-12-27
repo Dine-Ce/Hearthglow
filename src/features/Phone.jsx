@@ -19,6 +19,7 @@ import { MemoryWorldbookModule } from "./MemoryWorldbook.jsx";
 import { MusicModule } from "./MusicModule.jsx";
 import { MailboxModule, WishModule, CallModule } from "./CommModules.jsx";
 import { SettingsModule } from "./SettingsModule.jsx";
+import { CharacterCardModule } from "./CharacterCardModule.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -100,6 +101,7 @@ function AppGlyph({ id }) {
     memo: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 5h6m-6 4h6m-6 4h4",
     diary: "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 0-3 3V4zm3 4h7m-7 4h5",
     dress: "M12 3l2.2 4.5L19 8.2l-3.5 3.4.8 4.8L12 14.1 7.7 16.4l.8-4.8L5 8.2l4.8-.7L12 3zM6 20h12",
+    cards: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm5.5 7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-3.5 4c.6-1.5 2-2.2 3.5-2.2s2.9.7 3.5 2.2M14.5 9.5h4m-4 3.5h3",
     memory: "M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3zm-3 16h6m-5 2h4",
     album: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm4.5 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5-4 4-2-2-6 6",
     music: "M9 18V5l10-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
@@ -173,7 +175,7 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
 
   const { time, date, week } = formatClock(now);
   const gridApps = PHONE_APPS.filter((app) =>
-    ["forum", "memo", "diary", "dress", "memory", "album", "music", "recorder", "anniversary", "wish"].includes(app.id),
+    ["cards", "forum", "memo", "diary", "dress", "memory", "album", "music", "recorder", "anniversary", "wish"].includes(app.id),
   );
   const dockApps = PHONE_APPS.filter((app) =>
     ["messages", "call", "mailbox", "settings"].includes(app.id),
@@ -569,6 +571,7 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
           </div>
         )}
 
+        {appId === "cards" && <CharacterCardModule ctx={ctx} />}
         {appId === "forum" && <ForumModule ctx={ctx} />}
         {appId === "memo" && <MemoModule ctx={ctx} />}
         {appId === "diary" && <DiaryModule ctx={ctx} />}
