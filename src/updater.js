@@ -1,7 +1,7 @@
 // Hearthglow 应用内热更新检查模块
 // 壳子只装一次，后续网页包构建后生成 version.json，启动时自动比对版本号
 
-export const APP_VERSION = "1.0.10";
+export const APP_VERSION = "1.0.11";
 
 export const UPDATE_URL =
   "https://raw.githubusercontent.com/Dine-Ce/Hearthglow/main/version.json";

@@ -7,7 +7,6 @@ import {
   sendEmailOtp,
   verifyEmailOtp,
   updateUserPassword,
-  checkEmailRegistered,
   downloadCloudSave,
 } from "../supabase.js";
 
@@ -55,13 +54,6 @@ export function AuthGate({ ctx }) {
     }
     setBusy(true);
     try {
-      // 检查是否已经注册过（每个邮箱只能注册一次）
-      const exists = await checkEmailRegistered(cleanEmail);
-      if (exists) {
-        tell("这个邮箱已经注册过了，请直接切到登录");
-        setMode("login");
-        return;
-      }
       await sendEmailOtp(cleanEmail);
       setOtpSent(true);
       setCooldown(60);

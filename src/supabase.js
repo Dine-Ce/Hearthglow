@@ -122,17 +122,6 @@ export async function updateUserPassword(accessToken, password) {
   return data;
 }
 
-// 尝试探测邮箱是否已注册（仅用于注册前提示）
-export async function checkEmailRegistered(email) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ email: email.trim(), create_user: false }),
-  });
-  if (res.ok) return true;
-  return false;
-}
-
 // 刷新 token
 export async function refreshSession(refreshToken) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
