@@ -114,6 +114,18 @@ function Item({ id }) {
 function Drag({ pos, move, click, children, label, kind = "", style, disabled = false, header = null }) {
   const ref = useRef(null);
   const [held, setHeld] = useState(false);
+  const [squish, setSquish] = useState("");
+  const squishTimer = useRef();
+
+  function triggerSquish() {
+    setSquish("squish");
+    clearTimeout(squishTimer.current);
+    squishTimer.current = setTimeout(() => {
+      setSquish("squish-release");
+      squishTimer.current = setTimeout(() => setSquish(""), 160);
+    }, 120);
+  }
+
   function start(e) {
     if (disabled || !e.isPrimary) return;
     e.stopPropagation();
@@ -127,6 +139,7 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
       moved: false,
     };
     setHeld(true);
+    triggerSquish();
   }
   function drag(e) {
     const t = ref.current;
@@ -152,7 +165,7 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
   return (
     <button
       aria-label={label}
-      className={"draggable " + kind + (held ? " held" : "")}
+      className={"draggable " + kind + (held ? " held" : "") + (squish ? " " + squish : "")}
       style={{ ...style, left: pos.x + "%", top: pos.y + "%" }}
       onPointerDown={start}
       onPointerMove={drag}
@@ -348,27 +361,77 @@ export function Town({ ctx }) {
     return () => clearInterval(t);
   }, [area, panel, arrange, yardMode]);
 
-  function poke() {
+  async function generatePersonaSpeech(type, pokesCount) {
+    // 优先调用大模型按性格生成鲜活的一句话反馈，无 API 或失败时走动态性格分支兜底
+    const secret = s.api?.key || "";
+    if (s.api?.url && (a.model || s.api?.model) && secret) {
+      try {
+        const sys = [
+          a.prompt,
+          "你现在是站在小镇地图上的小人。",
+          type === "diary"
+            ? `你的私密日记本正在被你最喜欢的人疯狂戳了第 ${pokesCount} 下准备偷看！请根据你的性格，说出一句极短的现场反应（10字以内，不要写括号动作，傲娇/紧张/嘴硬/害羞）：`
+            : `你被眼前的人连续疯狂锤了第 ${pokesCount} 下！请根据你的性格，给出极短的真实反应（10字以内，不写括号动作，带情绪感）：`,
+        ].filter(Boolean).join("\n\n");
+        const res = await complete(
+          s.api,
+          secret,
+          [{ role: "system", content: sys }, { role: "user", content: "给出反应：" }],
+          { model: a.model || s.api.model },
+        );
+        const reply = String(res || "").trim().replace(/[（\(][^）\)]*[）\)]/g, "").slice(0, 24);
+        if (reply) return reply;
+      } catch {
+        // fallback to personality rules below
+      }
+    }
+    const isTsundere = /冷|毒舌|傲娇|醋|占有|正宫|霸道/.test(a.prompt);
+    const isGentle = /温|软|甜|乖|奶/.test(a.prompt);
+    if (type === "diary") {
+      if (pokesCount >= 5) {
+        return isTsundere ? "…锁被你撬了。看完了别后悔。" : isGentle ? "呜…真被你掰开了，别笑我…" : "私房心事被你抓包了啦！";
+      }
+      return isTsundere ? "手拿开。那是写我自己的。" : isGentle ? "别看了好不好，多难为情呀…" : "喂！不能偷看小机隐私！";
+    }
+    // 戳小人
+    if (isTsundere) {
+      const tsPool = ["手劲挺大。记一笔。", "第几下了？皮痒是不是。", "再锤直接把你扣怀里收拾。", "别以为我没脾气，手拿开。"];
+      return tsPool[Math.floor(Math.random() * tsPool.length)];
+    }
+    if (isGentle) {
+      const gPool = ["脸要被你捏扁啦…", "怎么一直锤我呀，揉揉你。", "晕乎乎的…求放过~", "好啦好啦，抱一下嘛。"];
+      return gPool[Math.floor(Math.random() * gPool.length)];
+    }
+    const dPool = ["Duang~ 脸都被你弹肿了！", "连续暴击！电量要被锤爆了", "小脑瓜嗡嗡响啦！", "别锤啦，要被你戳漏气了！"];
+    return dPool[Math.floor(Math.random() * dPool.length)];
+  }
+
+  async function poke() {
     let p = pokes.current;
     const now = Date.now();
-    p.n = now - p.t < 1800 ? p.n + 1 : 1;
+    p.n = now - p.t < 1500 ? p.n + 1 : 1;
     p.t = now;
-    if (p.n >= 3) {
-      speak(/冷|毒舌|傲娇/.test(a.prompt) ? "第三下了。记账。" : "脸都戳红啦！");
+    // 连续锤很多次（满 5 次）才会触发反馈，平时只弹动不打扰
+    if (p.n >= 5) {
+      const text = await generatePersonaSpeech("poke", p.n);
+      speak(text);
       p.n = 0;
-    } else speak(p.n === 1 ? "嗯？点我的名字看手机" : "怎么又戳我呀");
+    }
   }
-  function book() {
+
+  async function book() {
     const p = diary.current;
     const t = Date.now();
-    p.n = t - p.t < 3000 ? p.n + 1 : 1;
+    p.n = t - p.t < 2500 ? p.n + 1 : 1;
     p.t = t;
-    if (p.n >= 3) {
+    if (p.n >= 5) {
+      const text = await generatePersonaSpeech("diary", p.n);
+      speak(text);
       p.n = 0;
       setPanel("diary");
-      speak(/冷|毒舌|傲娇/.test(a.prompt) ? "…真拿你没办法。看完了不准笑。" : "呜…被你强行拿起来了（脸红）");
-    } else {
-      speak(p.n === 1 ? "你真的要看吗…" : `${a.name || "我"}还在呢！`);
+    } else if (p.n >= 2) {
+      const text = await generatePersonaSpeech("diary", p.n);
+      speak(text);
     }
   }
 
@@ -693,8 +756,8 @@ export function Town({ ctx }) {
                 <Drag
                   pos={me}
                   move={setMe}
-                  click={() => setPage("dress")}
-                  label="给自己换装"
+                  click={null}
+                  label="我"
                   kind={"person " + (street ? "streetPerson" : "yardPerson") + (meWalk.active ? " walking" : "")}
                   style={{ "--walk-dur": `${meWalk.dur}s` }}
                   header={myNameNode}
@@ -785,8 +848,8 @@ export function Town({ ctx }) {
               <Drag
                 pos={me}
                 move={setMe}
-                click={() => setPage("dress")}
-                label="给自己换装"
+                click={null}
+                label="我"
                 kind={"person" + (meWalk.active ? " walking" : "")}
                 style={{ "--walk-dur": `${meWalk.dur}s` }}
                 header={myNameNode}
