@@ -154,12 +154,16 @@ export function nextCottageId(assistants = []) {
   return `sweetie_${String(i).padStart(6, "0")}`;
 }
 export function nextBotId(assistants = []) {
-  const used = new Set(
-    assistants.map((x) => x?.botId).filter((id) => /^H_\d{6}$/.test(id)),
-  );
-  let i = 0;
-  while (used.has(`H_${String(i).padStart(6, "0")}`)) i++;
-  return `H_${String(i).padStart(6, "0")}`;
+  let max = 0;
+  for (const b of assistants) {
+    const m = String(b?.botId || "").match(/^H_(\d+)$/);
+    if (m) {
+      const num = parseInt(m[1], 10);
+      if (num > max) max = num;
+    }
+  }
+  const nextNum = max + 1;
+  return `H_${String(nextNum).padStart(6, "0")}`;
 }
 export function mergeMemory(existing, incoming) {
   const out = {};

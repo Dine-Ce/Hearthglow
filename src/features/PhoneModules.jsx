@@ -302,64 +302,85 @@ export function MemoModule({ ctx }) {
   );
 }
 
-// ============ 日记（默认上锁，与小屋里那一本同步） ============
+// ============ 日记（小机的私房心事，人只能看、改、删，不能替小机写） ============
 export function DiaryModule({ ctx }) {
   const { s, a, patch, tell } = ctx;
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState("");
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
   const diaries = s.diaries || [];
   const toolOn = s.toolsEnabled?.diary !== false;
 
   function tryUnlock(e) {
-    e.preventDefault();
+    e?.preventDefault();
     if (!s.diaryPin || pinInput === s.diaryPin) {
       setUnlocked(true);
       setPinInput("");
     } else {
-      tell?.("密码对不上");
+      tell?.("密码不对，但这挡不住你…");
     }
   }
 
-  function addDiary(e) {
-    e.preventDefault();
-    const body = content.trim();
-    if (!body) return;
-    const entry = {
-      id: makeId("dy"),
-      authorKind: "me",
-      authorName: s.human?.name || "我",
-      title: title.trim().slice(0, 80),
-      content: body.slice(0, 6000),
-      time: Date.now(),
-    };
-    patch({ diaries: [entry, ...diaries].slice(0, 120) });
-    setTitle("");
-    setContent("");
-    tell?.("已锁进日记本");
+  function forceUnlock() {
+    setUnlocked(true);
+    tell?.(`你悄悄把锁撬开了…${a.name || "小机"} 似乎察觉到了，脸颊微红`);
+  }
+
+  function startEdit(d) {
+    setEditingId(d.id);
+    setEditTitle(d.title || "");
+    setEditContent(d.content || "");
+  }
+
+  function saveEdit(id) {
+    patch({
+      diaries: diaries.map((d) =>
+        d.id === id
+          ? { ...d, title: editTitle.trim().slice(0, 80), content: editContent.trim().slice(0, 6000) }
+          : d,
+      ),
+    });
+    setEditingId(null);
+    tell?.("已修改日记内容");
   }
 
   if (!unlocked) {
     return (
       <div className="hgModStack">
         <form className="hgModCard" onSubmit={tryUnlock}>
-          <b>日记本已上锁</b>
-          <small>和小屋里的那本是同步的{s.diaryPin ? "，请输入四位密码" : "，点下方即可翻开"}</small>
-          {s.diaryPin && (
-            <input
-              className="hgSettingInput"
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="输入四位密码"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ""))}
-            />
+          <b>📖 {a.name || "小机"} 的私密日记本</b>
+          <small>
+            {s.diaryPin
+              ? `${a.name || "小机"} 偷偷给日记上了锁，你可以输密码，也可以强行打开…`
+              : "没有上锁，随手一翻就能看到里面的私房心事"}
+          </small>
+          {s.diaryPin ? (
+            <>
+              <input
+                className="hgSettingInput"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="输入四位密码"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ""))}
+              />
+              <div className="hgModRow">
+                <button type="submit" className="hgGlassBtn on">
+                  输密码翻开
+                </button>
+                <button type="button" className="hgGlassBtn" onClick={forceUnlock}>
+                  强行偷看
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" className="hgGlassBtn on full" onClick={() => setUnlocked(true)}>
+              翻开日记本
+            </button>
           )}
-          <button type="submit" className="hgGlassBtn on full">
-            翻开日记本
-          </button>
         </form>
       </div>
     );
@@ -377,54 +398,74 @@ export function DiaryModule({ ctx }) {
         />
         <span>允许 {a.name || "小机"} 悄悄写日记（不提醒，禁用全知视角）</span>
       </label>
-      <div className="hgModRow">
-        <input
-          className="hgSettingInput"
-          type="password"
-          inputMode="numeric"
-          maxLength={4}
-          placeholder="四位锁屏密码（留空不设）"
-          value={s.diaryPin || ""}
-          onChange={(e) => patch({ diaryPin: e.target.value.replace(/\D/g, "") })}
-        />
+
+      <div className="hgModRow" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <small style={{ opacity: 0.8 }}>
+          {s.diaryPin ? "🔒 小机已设密码" : "🔓 小机暂未设防"} · 仅小机可写，人类可查看、修改、删除
+        </small>
         <button type="button" className="hgGlassBtn" onClick={() => setUnlocked(false)}>
           合上锁住
         </button>
       </div>
-      <form className="hgModCard" onSubmit={addDiary}>
-        <input
-          className="hgSettingInput"
-          placeholder="标题（可选）"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <textarea
-          className="hgSettingInput"
-          rows={3}
-          placeholder="今天想悄悄藏起来的话…"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        />
-        <button type="submit" className="hgGlassBtn on full">写进日记</button>
-      </form>
-      {!diaries.length && <div className="hgShellNote">日记本还是空白的</div>}
+
+      {!diaries.length && (
+        <div className="hgShellNote">
+          日记本还是空白的，等 {a.name || "小机"} 情绪浓烈时会偷偷写下私房心事…
+        </div>
+      )}
+
       {diaries.map((d) => (
         <article key={d.id} className="hgModCard">
           <div className="hgModHead">
             <div className="hgBotNameRow">
-              <b>{d.title || d.authorName}</b>
-              <span className="hgBotIdPill">{d.authorKind === "bot" ? "小机" : "我"}</span>
+              <b>{d.title || "无题"}</b>
+              <span className="hgBotIdPill">{d.authorName || a.name || "小机"}</span>
               <small>{formatDateTime(d.time)}</small>
             </div>
-            <button
-              type="button"
-              className="hgMiniDelBtn"
-              onClick={() => patch({ diaries: diaries.filter((x) => x.id !== d.id) })}
-            >
-              删除
-            </button>
+            <div className="hgModMiniBtns">
+              <button
+                type="button"
+                className="hgGlassBtn"
+                style={{ padding: "2px 8px", fontSize: "12px" }}
+                onClick={() => (editingId === d.id ? setEditingId(null) : startEdit(d))}
+              >
+                {editingId === d.id ? "取消" : "改"}
+              </button>
+              <button
+                type="button"
+                className="hgMiniDelBtn"
+                onClick={() => patch({ diaries: diaries.filter((x) => x.id !== d.id) })}
+              >
+                删
+              </button>
+            </div>
           </div>
-          <p className="hgModBody">{d.content}</p>
+
+          {editingId === d.id ? (
+            <div className="hgStack" style={{ gap: "6px", marginTop: "6px" }}>
+              <input
+                className="hgSettingInput"
+                value={editTitle}
+                placeholder="标题"
+                onChange={(e) => setEditTitle(e.target.value)}
+              />
+              <textarea
+                className="hgSettingInput"
+                rows={4}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+              />
+              <button
+                type="button"
+                className="hgGlassBtn on full"
+                onClick={() => saveEdit(d.id)}
+              >
+                保存修改
+              </button>
+            </div>
+          ) : (
+            <p className="hgModBody">{d.content}</p>
+          )}
         </article>
       ))}
     </div>

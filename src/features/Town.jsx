@@ -359,14 +359,17 @@ export function Town({ ctx }) {
     } else speak(p.n === 1 ? "嗯？点我的名字看手机" : "怎么又戳我呀");
   }
   function book() {
-    const p = diary.current,
-      t = Date.now();
+    const p = diary.current;
+    const t = Date.now();
     p.n = t - p.t < 3000 ? p.n + 1 : 1;
     p.t = t;
     if (p.n >= 3) {
       p.n = 0;
       setPanel("diary");
-    } else speak(p.n === 1 ? "你真的要看吗…" : "我还在呢！");
+      speak(/冷|毒舌|傲娇/.test(a.prompt) ? "…真拿你没办法。看完了不准笑。" : "呜…被你强行拿起来了（脸红）");
+    } else {
+      speak(p.n === 1 ? "你真的要看吗…" : `${a.name || "我"}还在呢！`);
+    }
   }
 
   // 仅显示人类可布置的家具，不包含小日记本
@@ -812,6 +815,7 @@ export function Town({ ctx }) {
       )}
 
       {/* Top-Right HUD: Coins (left) + Settings (right) */}
+      {/* Top-Right HUD: Coins + Name Toggle */}
       <div className="hudTopRight">
         <button
           type="button"
@@ -824,11 +828,13 @@ export function Town({ ctx }) {
         </button>
         <button
           type="button"
-          className="hudIconBtn"
-          aria-label="小镇设置"
-          onClick={() => setPanel("settings")}
+          className={"hudIconBtn" + (s.showNames !== false ? " on" : "")}
+          aria-label={s.showNames !== false ? "隐藏名字" : "显示名字"}
+          title={s.showNames !== false ? "点击隐藏名字" : "点击显示名字"}
+          style={{ width: "auto", padding: "0 10px", fontSize: "12px", gap: "4px" }}
+          onClick={() => patch({ showNames: s.showNames === false })}
         >
-          <I n="gear" size={20} />
+          <span>{s.showNames !== false ? "名·显" : "名·隐"}</span>
         </button>
       </div>
 
