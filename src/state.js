@@ -11,18 +11,25 @@ export const PHONE_THEMES = {
   cream: { name: "奶油白", tint: "#efe3cf", accent: "#7f664b", glow: "#fff7e8" },
   sage: { name: "鼠尾草", tint: "#bdd8c6", accent: "#46725c", glow: "#e4f3e8" },
 };
+export const PHONE_MATERIALS = {
+  liquid: "液态玻璃",
+  frosted: "毛玻璃",
+  solid: "普通色块",
+};
 export const PHONE_APPS = [
-  { id: "messages", name: "信息", desc: "和你的小机聊天" },
-  { id: "forum", name: "Heart论坛", desc: "逛逛小镇里的帖子和回声" },
+  { id: "messages", name: "信息", desc: "消息列表 · 通讯录 · 朋友圈" },
+  { id: "call", name: "电话", desc: "主动呼出 · 小机来电 · 通话记录" },
+  { id: "forum", name: "Heart论坛", desc: "逛逛小镇里的帖子和异步回帖" },
   { id: "memo", name: "备忘录", desc: "随手记下想到的小事" },
-  { id: "diary", name: "日记", desc: "悄悄写下的私房心事" },
-  { id: "dress", name: "装扮", desc: "换上喜欢的衣饰与配色" },
-  { id: "memory", name: "记忆库", desc: "人设、长期记忆与世界书" },
-  { id: "music", name: "音乐", desc: "小镇里的随身歌单" },
-  { id: "recorder", name: "录音机", desc: "留住不想忘的声音" },
+  { id: "diary", name: "日记", desc: "悄悄写下的私房心事（与小屋同步）" },
+  { id: "dress", name: "装扮", desc: "头像、全局配色、质感与聊天显示" },
+  { id: "memory", name: "记忆库", desc: "人设、长期记忆分组与世界书" },
+  { id: "album", name: "相册", desc: "收藏每一次生成的图片" },
+  { id: "music", name: "音乐", desc: "全局不断音歌单与一起听歌词" },
+  { id: "recorder", name: "录音机", desc: "留住不想忘的声音（本机存档）" },
   { id: "anniversary", name: "纪念日", desc: "把重要的日子圈起来" },
   { id: "mailbox", name: "信箱", desc: "系统信件 · 小机来信 · 邻居来信" },
-  { id: "settings", name: "设置", desc: "小手机色系、API 与小镇设置" },
+  { id: "settings", name: "设置", desc: "本地工具、默认模型与离开提醒" },
   { id: "wish", name: "许愿", desc: "提交想要的更新与反馈（直达 ID000000）" },
 ];
 export const PARTS = {
@@ -159,17 +166,33 @@ export function fresh() {
         name: "",
         prompt: "",
         lastChat: "",
+        model: "",
+        reasoningEffort: "default",
+        contextSummary: "",
         look: freshLook("male"),
         messages: [],
       },
     ],
     active: "01",
     api: { url: "", model: "" },
+    imageApi: { url: "", model: "" },
     memory: { persona: "", memory: "", summary: "" },
     worldbook: "",
     regex: "",
     theme: "honey",
     phoneTheme: "lavender",
+    phoneMaterial: "liquid",
+    phonePrefs: {
+      multiBubble: true,
+      showThought: false,
+      showTokens: false,
+      showTimestamp: false,
+    },
+    mood: { title: "", detail: "", version: 0, seenByBotIds: [] },
+    contacts: [],
+    moments: [],
+    album: [],
+    momentImageChance: 0.35,
     coins: 50,
     owned: [],
     houseStyle: "house_1",
@@ -239,6 +262,11 @@ export function importSave(raw) {
       name: str(a.name, 32),
       prompt: str(a.prompt),
       lastChat: str(a.lastChat, 4000),
+      model: str(a.model, 150),
+      reasoningEffort: ["default", "low", "medium", "high"].includes(a.reasoningEffort)
+        ? a.reasoningEffort
+        : "default",
+      contextSummary: str(a.contextSummary, 12000),
       look: safeLook(a.look, "male"),
       messages: (Array.isArray(a.messages) ? a.messages : [])
         .filter(
@@ -248,7 +276,25 @@ export function importSave(raw) {
             typeof m.content === "string",
         )
         .slice(-200)
-        .map((m) => ({ role: m.role, content: str(m.content, 12000) })),
+        .map((m) => {
+          const item = { role: m.role, content: str(m.content, 12000) };
+          if (typeof m.id === "string" && m.id) item.id = str(m.id, 40);
+          if (typeof m.time === "number" && Number.isFinite(m.time)) item.time = m.time;
+          if (m.quote && typeof m.quote === "object" && typeof m.quote.content === "string") {
+            item.quote = {
+              id: str(m.quote.id, 40),
+              role: ["user", "assistant"].includes(m.quote.role) ? m.quote.role : "user",
+              content: str(m.quote.content, 240),
+            };
+          }
+          if (typeof m.image === "string" && m.image.startsWith("data:image/") && m.image.length < 450000) {
+            item.image = m.image;
+          }
+          if (typeof m.thought === "string" && m.thought) item.thought = str(m.thought, 8000);
+          if (typeof m.tokens === "number" && Number.isFinite(m.tokens)) item.tokens = m.tokens;
+          if (typeof m.model === "string" && m.model) item.model = str(m.model, 150);
+          return item;
+        }),
     };
   });
   const rawAvatar =
@@ -271,11 +317,85 @@ export function importSave(raw) {
   s.step = Math.trunc(clamp(raw.step, 0, 6));
   s.done = raw.done === true;
   s.api = { url: str(raw.api?.url, 1024), model: str(raw.api?.model, 150) };
+  s.imageApi = {
+    url: str(raw.imageApi?.url, 1024),
+    model: str(raw.imageApi?.model, 150),
+  };
   for (const k of Object.keys(FIELDS)) s.memory[k] = str(raw.memory?.[k]);
   s.worldbook = str(raw.worldbook);
   s.regex = str(raw.regex);
   s.theme = Object.hasOwn(THEMES, raw.theme) ? raw.theme : "honey";
   s.phoneTheme = Object.hasOwn(PHONE_THEMES, raw.phoneTheme) ? raw.phoneTheme : "lavender";
+  s.phoneMaterial = Object.hasOwn(PHONE_MATERIALS, raw.phoneMaterial) ? raw.phoneMaterial : "liquid";
+  const pp = obj(raw.phonePrefs);
+  s.phonePrefs = {
+    multiBubble: pp.multiBubble !== false,
+    showThought: pp.showThought === true,
+    showTokens: pp.showTokens === true,
+    showTimestamp: pp.showTimestamp === true,
+  };
+  const md = obj(raw.mood);
+  s.mood = {
+    title: str(md.title, 12),
+    detail: str(md.detail, 200),
+    version: Math.trunc(clamp(md.version, 0, 999999, 0)),
+    seenByBotIds: Array.isArray(md.seenByBotIds)
+      ? md.seenByBotIds.filter((x) => typeof x === "string").slice(0, 16)
+      : [],
+  };
+  s.contacts = (Array.isArray(raw.contacts) ? raw.contacts : [])
+    .filter((c) => c && typeof c.id === "string" && typeof c.name === "string")
+    .slice(0, 60)
+    .map((c) => ({
+      id: str(c.id, 32),
+      kind: c.kind === "bot" ? "bot" : "player",
+      name: str(c.name, 32),
+      note: str(c.note, 200),
+      messages: (Array.isArray(c.messages) ? c.messages : [])
+        .filter((m) => m && typeof m.content === "string")
+        .slice(-100)
+        .map((m) => ({
+          id: str(m.id, 40),
+          from: m.from === "me" ? "me" : "them",
+          content: str(m.content, 2000),
+          time: Number.isFinite(m.time) ? m.time : Date.now(),
+          status: str(m.status, 16) || "queued",
+        })),
+    }));
+  s.moments = (Array.isArray(raw.moments) ? raw.moments : [])
+    .filter((m) => m && typeof m.id === "string" && typeof m.content === "string")
+    .slice(0, 80)
+    .map((m) => ({
+      id: str(m.id, 40),
+      authorId: str(m.authorId, 32),
+      authorName: str(m.authorName, 32),
+      authorKind: ["me", "bot", "friend"].includes(m.authorKind) ? m.authorKind : "bot",
+      content: str(m.content, 1000),
+      image: typeof m.image === "string" && m.image.startsWith("data:image/") && m.image.length < 450000 ? m.image : "",
+      lookPrompt: str(m.lookPrompt, 600),
+      likes: Array.isArray(m.likes) ? m.likes.filter((x) => typeof x === "string").slice(0, 40) : [],
+      time: Number.isFinite(m.time) ? m.time : Date.now(),
+    }));
+  s.album = (Array.isArray(raw.album) ? raw.album : [])
+    .filter(
+      (p) =>
+        p &&
+        typeof p.id === "string" &&
+        typeof p.url === "string" &&
+        (p.url.startsWith("data:image/") || p.url.startsWith("https://") || p.url.startsWith("http://")) &&
+        p.url.length < 450000,
+    )
+    .slice(0, 60)
+    .map((p) => ({
+      id: str(p.id, 40),
+      url: p.url,
+      prompt: str(p.prompt, 800),
+      source: p.source === "moment" ? "moment" : "chat",
+      botId: str(p.botId, 16),
+      botName: str(p.botName, 32),
+      time: Number.isFinite(p.time) ? p.time : Date.now(),
+    }));
+  s.momentImageChance = clamp(raw.momentImageChance, 0, 1, 0.35);
   s.coins = Math.trunc(clamp(raw.coins, 0, 999999, 50));
   s.owned = GOODS.filter(
     (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),
@@ -455,6 +575,54 @@ export function modelsEndpoint(input) {
   url.pathname = url.pathname.replace(/\/chat\/completions$/, "/models");
   return url.toString();
 }
+export function imagesEndpoint(input) {
+  const url = new URL(chatEndpoint(input));
+  url.pathname = url.pathname.replace(/\/chat\/completions$/, "/images/generations");
+  return url.toString();
+}
+export async function generateImage(imageApi, fallbackApi, key, prompt) {
+  const rawUrl = (imageApi?.url || fallbackApi?.url || "").trim();
+  const model = (imageApi?.model || "gpt-image-1").trim();
+  if (!rawUrl) throw new Error("请先配置生图 API 地址（或先配置聊天接口）");
+  if (!key?.trim()) throw new Error("请先填写 API Key");
+  const cleanPrompt = String(prompt || "").trim();
+  if (!cleanPrompt) throw new Error("请填写生图描述");
+  let res;
+  try {
+    res = await fetch(imagesEndpoint(rawUrl), {
+      method: "POST",
+      redirect: "error",
+      credentials: "omit",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${key.trim()}`,
+      },
+      body: JSON.stringify({
+        model,
+        prompt: cleanPrompt,
+        n: 1,
+        size: "1024x1024",
+        response_format: "b64_json",
+      }),
+      signal: AbortSignal.timeout(90000),
+    });
+  } catch (e) {
+    if (e instanceof TypeError && /URL/i.test(e.message))
+      throw new Error("生图 API 地址无效");
+    if (e.message.startsWith("请输入")) throw e;
+    throw new Error("生图连接失败：检查地址、网络和 API 跨域设置");
+  }
+  if (!res.ok) throw new Error(`生图接口返回 HTTP ${res.status}`);
+  const data = await res.json();
+  const first = data?.data?.[0];
+  if (typeof first?.b64_json === "string" && first.b64_json.trim()) {
+    return `data:image/png;base64,${first.b64_json.trim()}`;
+  }
+  if (typeof first?.url === "string" && /^https?:\/\//i.test(first.url.trim())) {
+    return first.url.trim();
+  }
+  throw new Error("生图接口没有返回图片");
+}
 export async function fetchModels(apiUrl, key) {
   if (!apiUrl.trim()) throw new Error("请先填写 API 地址");
   if (!key.trim()) throw new Error("请先填写 API Key");
@@ -485,9 +653,28 @@ export async function fetchModels(apiUrl, key) {
   if (!list.length) throw new Error("未读取到可用模型");
   return [...new Set(list)].sort();
 }
-export async function complete(api, key, messages) {
-  if (!key.trim() || !api.model.trim())
+export function describeLook(look, label = "角色") {
+  if (!look?.parts) return `${label}（默认外观）`;
+  const lib = Object.hasOwn(LIB, look.library) ? look.library : "female";
+  const items = [];
+  for (const [k, partName] of Object.entries(PARTS)) {
+    const p = look.parts[k];
+    const names = LIB[lib]?.[k] || [];
+    const styleName = names[p?.id] || "基础款";
+    if (k === "hair" || (p?.id ?? 0) > 0) {
+      items.push(`${partName}:${styleName}(${p?.color || "#655157"})`);
+    }
+  }
+  return `${label}[${lib === "male" ? "男" : "女"}模]: ${items.join("、") || "默认素体"}`;
+}
+export async function complete(api, key, messages, opts = {}) {
+  const model = (opts.model || api.model || "").trim();
+  if (!key.trim() || !model)
     throw new Error("请先在设置里填模型和本次会话的 Key");
+  const body = { model, messages };
+  if (opts.reasoningEffort && opts.reasoningEffort !== "default") {
+    body.reasoning_effort = opts.reasoningEffort;
+  }
   let res;
   try {
     res = await fetch(chatEndpoint(api.url), {
@@ -498,8 +685,8 @@ export async function complete(api, key, messages) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${key.trim()}`,
       },
-      body: JSON.stringify({ model: api.model, messages }),
-      signal: AbortSignal.timeout(45000),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(60000),
     });
   } catch (e) {
     if (e instanceof TypeError && /URL/i.test(e.message))
@@ -508,8 +695,18 @@ export async function complete(api, key, messages) {
     throw new Error("连接失败：检查地址、网络和 API 的跨域设置");
   }
   if (!res.ok) throw new Error(`API 返回 HTTP ${res.status}`);
-  const content = (await res.json()).choices?.[0]?.message?.content;
+  const data = await res.json();
+  const msg = data.choices?.[0]?.message || {};
+  const content = msg.content;
   if (typeof content !== "string" || !content.trim())
     throw new Error("API 没有返回文字");
+  if (opts.raw) {
+    return {
+      content,
+      thought: typeof msg.reasoning_content === "string" ? msg.reasoning_content : "",
+      tokens: typeof data.usage?.total_tokens === "number" ? data.usage.total_tokens : null,
+      model,
+    };
+  }
   return content;
 }

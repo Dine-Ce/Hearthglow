@@ -1478,6 +1478,664 @@ body:has(dialog[open]) .app > .toast {
   font-size: 12px;
   line-height: 1.6;
 }
+/* 质感切换：毛玻璃 / 普通色块 */
+.hgPhone.phone-mat-frosted .hgGlassCard,
+.hgPhone.phone-mat-frosted .hgGlassBtn,
+.hgPhone.phone-mat-frosted .hgAppIcon,
+.hgPhone.phone-mat-frosted .hgDockIcon {
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(28px) saturate(120%);
+  -webkit-backdrop-filter: blur(28px) saturate(120%);
+  box-shadow: 0 6px 20px var(--pg-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+}
+.hgPhone.phone-mat-solid .hgGlassCard,
+.hgPhone.phone-mat-solid .hgGlassBtn,
+.hgPhone.phone-mat-solid .hgAppIcon,
+.hgPhone.phone-mat-solid .hgDockIcon {
+  background: var(--pg-bg-c);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 4px 12px var(--pg-shadow);
+  border: 1px solid var(--pg-border-lo);
+}
+.hgMoodPill {
+  margin-top: 8px;
+  min-height: 30px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.hgMoodEditor {
+  border-radius: 22px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hgMoodEditor input,
+.hgMoodEditor textarea {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--pg-ink);
+}
+.hgMoodActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hgPrefList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.hgPrefRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.44);
+  font-size: 13px;
+  font-weight: 500;
+}
+.hgPrefRow input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pg-accent);
+}
+
+/* ================= 信息模块（消息列表 / 通讯录 / 朋友圈 / 聊天窗） ================= */
+.hgMsgShell {
+  gap: 12px;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.hgTabScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 6px;
+}
+.hgMoodBarBtn {
+  width: 100%;
+  border-radius: 20px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--pg-ink);
+}
+.hgMoodDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pg-accent);
+  box-shadow: 0 0 8px var(--pg-accent);
+  flex-shrink: 0;
+}
+.hgMoodBarText {
+  flex: 1;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hgMoodBarBtn small {
+  color: var(--pg-sub);
+  font-size: 12px;
+}
+.hgConvList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hgConvRow {
+  width: 100%;
+  border-radius: 22px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--pg-ink);
+}
+.hgConvMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hgConvMeta small {
+  color: var(--pg-sub);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hgContactBadge {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--pg-accent);
+  background: rgba(255, 255, 255, 0.56);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+.hgAddContactCard {
+  border-radius: 22px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hgAddContactCard b {
+  font-size: 14px;
+  color: var(--pg-ink);
+}
+.hgAddContactCard input,
+.hgAddContactCard textarea {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--pg-ink);
+}
+.hgMomentChecks {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--pg-sub);
+}
+.hgMomentChecks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+.hgMomentCard {
+  border-radius: 22px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hgMomentCard p {
+  font-size: 13.5px;
+  color: var(--pg-ink);
+  white-space: pre-wrap;
+}
+.hgLookRef {
+  color: var(--pg-sub);
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.36);
+  padding: 5px 8px;
+  border-radius: 10px;
+}
+.hgMsgTabBar {
+  margin-top: auto;
+  border-radius: 28px;
+  padding: 6px;
+  display: flex;
+  gap: 6px;
+}
+.hgMsgTabBtn {
+  flex: 1;
+  min-height: 38px;
+  border: none;
+  background: transparent;
+  border-radius: 22px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pg-sub);
+}
+.hgMsgTabBtn.on {
+  background: var(--pg-glass-strong);
+  color: var(--pg-accent);
+  box-shadow: 0 3px 10px var(--pg-shadow);
+}
+.hgChatHeadBtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  color: var(--pg-ink);
+}
+.hgChatHeadAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+.hgChatHeadAvatar .avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hgChatHeadMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.25;
+}
+.hgChatHeadMeta b {
+  font-size: 14.5px;
+  color: var(--pg-ink);
+}
+.hgChatHeadMeta small {
+  font-size: 11px;
+  color: var(--pg-sub);
+}
+.hgModelPanel {
+  border-radius: 22px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hgModelRow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hgModelRow label {
+  font-size: 12px;
+  color: var(--pg-sub);
+}
+.hgModelRow input {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.hgEffortSeg {
+  display: flex;
+  gap: 6px;
+}
+.hgEffortSeg .hgGlassBtn {
+  flex: 1;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.hgModelActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hgModelActions .hgGlassBtn {
+  flex: 1;
+  min-height: 34px;
+  font-size: 12px;
+}
+.hgSummaryPill {
+  border-radius: 18px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--pg-sub);
+}
+.hgSummaryPill summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hgSummaryPill p {
+  margin-top: 6px;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.hgMsgStream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: 26px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hgEmptyTip {
+  text-align: center;
+  color: var(--pg-sub);
+  font-size: 13px;
+  padding: 20px 10px;
+}
+.hgMsgGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 86%;
+}
+.hgMsgGroup.me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.hgMsgGroup.bot {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+.hgThoughtBox {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.35);
+  font-size: 12px;
+  color: var(--pg-sub);
+}
+.hgThoughtBox summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.hgThoughtBox p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.hgQuoteChip {
+  font-size: 11px;
+  color: var(--pg-sub);
+  background: rgba(255, 255, 255, 0.42);
+  border-left: 2.5px solid var(--pg-accent);
+  padding: 3px 8px;
+  border-radius: 8px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hgBubbleStack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+}
+.hgBubble {
+  padding: 9px 13px;
+  border-radius: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+.hgBubble.bot {
+  background: rgba(255, 255, 255, 0.52);
+  color: var(--pg-ink);
+  border-bottom-left-radius: 4px;
+}
+.hgBubble.me {
+  background: var(--pg-accent);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.28);
+  border-bottom-right-radius: 4px;
+}
+.hgMsgImg {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  margin-bottom: 6px;
+  object-fit: cover;
+}
+.hgMsgMeta {
+  display: flex;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--pg-sub);
+}
+.hgMsgMenu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.hgMsgMenu button {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: var(--pg-ink);
+}
+.hgInlineEdit {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hgInlineEdit textarea {
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 12px;
+  padding: 8px;
+  font-size: 13px;
+}
+.hgComposeBox {
+  border-radius: 24px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hgQuotePreview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--pg-sub);
+  background: rgba(255, 255, 255, 0.45);
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+.hgQuotePreview button {
+  min-height: 22px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--pg-ink);
+  font-size: 14px;
+}
+.hgImgPreviewRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hgThumbImg {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.hgImgPickBtn {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.hgImgPickBtn input {
+  display: none;
+}
+.hgComposeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hgComposeRow textarea {
+  flex: 1;
+  min-height: 36px;
+  max-height: 96px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  resize: none;
+  color: var(--pg-ink);
+}
+.hgModalMask {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(40, 28, 56, 0.32);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.hgModalBox {
+  width: 100%;
+  max-width: 498px;
+  max-height: 82dvh;
+  border-radius: 30px 30px 0 0;
+  padding: 16px 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hgModalScroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 2px;
+}
+.hgModalField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ================= 相册 & HTML 画作卡片 ================= */
+.hgAlbumWrap {
+  width: 100%;
+}
+.hgAlbumGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hgAlbumItem {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.35);
+}
+.hgAlbumItem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hgAlbumTag {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(60, 48, 86, 0.62);
+}
+.hgAlbumPreviewImg {
+  width: 100%;
+  max-height: 55dvh;
+  object-fit: contain;
+  border-radius: 16px;
+}
+.hgAlbumPrompt {
+  font-size: 12px;
+  color: var(--pg-sub);
+  text-align: left;
+  max-height: 90px;
+  overflow-y: auto;
+}
+.hgSettingInput {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--pg-ink);
+}
+.hgHtmlCard {
+  width: min(290px, 78vw);
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 18px var(--pg-shadow);
+}
+.hgHtmlHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pg-sub);
+  background: rgba(255, 255, 255, 0.5);
+}
+.hgHtmlToggle {
+  min-height: 22px;
+  padding: 1px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  color: var(--pg-accent);
+}
+.hgHtmlFrame {
+  width: 100%;
+  height: 220px;
+  border: none;
+  display: block;
+  background: #fff;
+}
+.hgHtmlCode {
+  margin: 0;
+  padding: 10px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--pg-ink);
+  background: rgba(255, 255, 255, 0.5);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 @media (max-height: 750px) {
   main {
     gap: 9px;

@@ -1,0 +1,1420 @@
+import React, { useEffect, useRef, useState } from "react";
+import { I } from "../art/Art.jsx";
+import { Avatar } from "../Avatar.jsx";
+import {
+  PHONE_THEMES,
+  PHONE_MATERIALS,
+  complete,
+  generateImage,
+  describeLook,
+  freshLook,
+  nextBotId,
+  nextCottageId,
+} from "../state.js";
+import { Companion, Api, MemoryFields } from "./Forms.jsx";
+
+const EFFORT_LABELS = {
+  default: "默认",
+  low: "低",
+  medium: "中",
+  high: "高",
+};
+
+function makeId(prefix = "m") {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function formatShortTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function splitBubbles(text) {
+  const parts = String(text || "")
+    .split(/\n{2,}|\n/)
+    .map((x) => x.trim().replace(/[。．]+$/g, ""))
+    .filter(Boolean);
+  return parts.length ? parts : [String(text || "").trim()];
+}
+
+function parseBotReply(raw) {
+  let quote = null;
+  let imagePrompt = "";
+  let text = String(raw || "").trim();
+  const m = text.match(/^\[\[QUOTE:([^\]]{1,160})\]\]\s*/);
+  if (m) {
+    quote = { id: "", role: "user", content: m[1].trim() };
+    text = text.slice(m[0].length).trim();
+  }
+  const imgMatch = text.match(/\[\[IMAGE:([^\]]{1,600})\]\]/);
+  if (imgMatch) {
+    imagePrompt = imgMatch[1].trim();
+    text = text.replace(imgMatch[0], "").trim();
+  }
+  return { text, quote, imagePrompt };
+}
+
+function extractHtmlBlocks(content) {
+  const str = String(content || "");
+  const re = /```(html|svg)\s*([\s\S]*?)```/gi;
+  const blocks = [];
+  let last = 0;
+  let m;
+  while ((m = re.exec(str))) {
+    if (m.index > last) {
+      const before = str.slice(last, m.index).trim();
+      if (before) blocks.push({ kind: "text", content: before });
+    }
+    const lang = m[1].toLowerCase();
+    const code = m[2].trim();
+    const html = lang === "svg"
+      ? `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;}</style></head><body>${code}</body></html>`
+      : /^\s*<!doctype|^\s*<html/i.test(code)
+        ? code
+        : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:8px;font-family:-apple-system,sans-serif;box-sizing:border-box;background:transparent;}</style></head><body>${code}</body></html>`;
+    blocks.push({ kind: "html", lang, code, html });
+    last = re.lastIndex;
+  }
+  if (last < str.length) {
+    const rest = str.slice(last).trim();
+    if (rest) blocks.push({ kind: "text", content: rest });
+  }
+  return blocks.length ? blocks : [{ kind: "text", content: str }];
+}
+
+function HtmlArtCard({ code, html, lang }) {
+  const [showCode, setShowCode] = useState(false);
+  return (
+    <div className="hgHtmlCard">
+      <div className="hgHtmlHead">
+        <span>{lang === "svg" ? "SVG 画作" : "HTML 画作"}</span>
+        <button
+          type="button"
+          className="hgHtmlToggle"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowCode((v) => !v);
+          }}
+        >
+          {showCode ? "看画面" : "看代码"}
+        </button>
+      </div>
+      {showCode ? (
+        <pre className="hgHtmlCode" onClick={(e) => e.stopPropagation()}>{code}</pre>
+      ) : (
+        <iframe
+          title="小机画作"
+          className="hgHtmlFrame"
+          sandbox="allow-scripts"
+          srcDoc={html}
+        />
+      )}
+    </div>
+  );
+}
+
+function buildSystemPrompt(s, a, includeMood) {
+  const prefs = s.phonePrefs || {};
+  const blocks = [
+    a.prompt,
+    a.contextSummary ? `【早前对话压缩摘要】\n${a.contextSummary}` : "",
+    a.lastChat ? `最近一次聊天记录/摘要：\n${a.lastChat}` : "",
+    s.memory?.persona,
+    s.memory?.memory,
+    s.memory?.summary,
+    s.worldbook,
+    `你的当前外观：${describeLook(a.look, a.name || "小机")}`,
+    `对方的当前外观：${describeLook(s.human?.look, s.human?.name || "小镇居民")}`,
+  ];
+  if (includeMood && s.mood?.title) {
+    blocks.push(
+      `【对方此刻的状态/心情（仅触发这一次，自然融进回应即可，不要生硬复读）】\n标题：${s.mood.title}${s.mood.detail ? `\n详情：${s.mood.detail}` : ""}`,
+    );
+  }
+  if (prefs.multiBubble !== false) {
+    blocks.push(
+      "回复习惯：像发微信一样用自然短句，1~5句，每句之间空一行，句尾不要加句号，不要写括号动作。",
+    );
+  }
+  blocks.push(
+    "如需引用对方刚才某句话，可在回复最开头单独加 [[QUOTE:原话片段]]（平时不用强行加）。",
+    "如需生成图片给对方看，可在回复里加 [[IMAGE:详细的画面描述]]（涉及你或对方时务必带上上述外观特征；有需要再画，不要每句都画）。",
+    "如需用 HTML/CSS/SVG 代码画图、做贺卡或小动画给对方看，请直接输出 ```html 或 ```svg 代码块，前端会自动渲染成可预览画面。",
+  );
+  return blocks.filter(Boolean).join("\n\n").slice(0, 26000);
+}
+
+function readImageAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith("image/")) {
+      return reject(new Error("请选择图片文件"));
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      return reject(new Error("图片太大，请选 4MB 以内的图"));
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 720;
+        const ratio = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * ratio));
+        const h = Math.max(1, Math.round(img.height * ratio));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx2d = canvas.getContext("2d");
+        ctx2d.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.onerror = () => reject(new Error("图片读取失败"));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error("文件读取失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function MessagesApp({ ctx, onBack }) {
+  const { s, a, patch, editA, secret, tell, setPanel } = ctx;
+  const phoneTheme = Object.hasOwn(PHONE_THEMES, s.phoneTheme) ? s.phoneTheme : "lavender";
+  const phoneMaterial = Object.hasOwn(PHONE_MATERIALS, s.phoneMaterial) ? s.phoneMaterial : "liquid";
+  const prefs = s.phonePrefs || {
+    multiBubble: true,
+    showThought: false,
+    showTokens: false,
+    showTimestamp: false,
+  };
+
+  // tab: list | contacts | moments
+  // view: tab | botChat | contactChat
+  const [tab, setTab] = useState("list");
+  const [view, setView] = useState("tab");
+  const [activeContactId, setActiveContactId] = useState(null);
+
+  // 心情状态编辑
+  const [editingMood, setEditingMood] = useState(false);
+  const [moodTitle, setMoodTitle] = useState(s.mood?.title || "");
+  const [moodDetail, setMoodDetail] = useState(s.mood?.detail || "");
+
+  // 聊天输入与操作状态
+  const [text, setText] = useState("");
+  const [pendingImg, setPendingImg] = useState("");
+  const [quote, setQuote] = useState(null);
+  const [waiting, setWaiting] = useState(false);
+  const [selectedIdx, setSelectedIdx] = useState(null);
+  const [editingIdx, setEditingIdx] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [showCardModal, setShowCardModal] = useState(false);
+  const [cardTab, setCardTab] = useState("persona");
+  const [showModelBar, setShowModelBar] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+
+  // 通讯录加人表单
+  const [searchId, setSearchId] = useState("");
+  const [searchName, setSearchName] = useState("");
+  const [searchKind, setSearchKind] = useState("bot"); // bot | player
+
+  // 朋友圈发帖表单
+  const [momentText, setMomentText] = useState("");
+  const [momentImg, setMomentImg] = useState("");
+  const [botPosting, setBotPosting] = useState(false);
+  const [drawingInChat, setDrawingInChat] = useState(false);
+
+  // 联系人异步私聊
+  const [contactInput, setContactInput] = useState("");
+
+  const endRef = useRef(null);
+  useEffect(() => {
+    if (view === "botChat") {
+      endRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [view, a.messages, waiting]);
+
+  const activeContact = (s.contacts || []).find((c) => c.id === activeContactId) || null;
+  const currentModel = a.model || s.api?.model || "";
+  const currentEffort = a.reasoningEffort || "default";
+
+  function saveMood(e) {
+    e.preventDefault();
+    const title = moodTitle.trim().slice(0, 8);
+    const detail = moodDetail.trim().slice(0, 200);
+    patch({
+      mood: {
+        title,
+        detail,
+        version: (s.mood?.version || 0) + 1,
+        seenByBotIds: [],
+      },
+    });
+    setEditingMood(false);
+    tell?.(title ? `状态已更新：${title}` : "已清空状态");
+  }
+
+  function addAssistantCard() {
+    if (s.assistants.length >= 8) return tell?.("最多先建 8 个小机角色卡");
+    let i = 2;
+    while (s.assistants.some((x) => x.id === String(i).padStart(2, "0"))) i++;
+    const id = String(i).padStart(2, "0");
+    const cottageId = nextCottageId(s.assistants);
+    const botId = nextBotId(s.assistants);
+    const nextBot = {
+      id,
+      cottageId,
+      botId,
+      name: `小机 ${botId.slice(-2)}`,
+      prompt: "",
+      lastChat: "",
+      model: "",
+      reasoningEffort: "default",
+      contextSummary: "",
+      look: freshLook("male"),
+      messages: [],
+    };
+    patch({
+      active: id,
+      assistants: [...s.assistants, nextBot],
+    });
+    setView("botChat");
+    setShowCardModal(true);
+    setCardTab("persona");
+    tell?.(`已新建角色卡 ${botId}`);
+  }
+
+  function addContact(e) {
+    e.preventDefault();
+    const id = searchId.trim();
+    if (!id) return tell?.("请先输入对方 ID");
+    const isBot = searchKind === "bot";
+    if (isBot && !/^H_\d{6}$/.test(id) && !/^sweetie_\d{8}$/.test(id)) {
+      return tell?.("小机 ID 格式为 H_000000（或小屋号 sweetie_00000000）");
+    }
+    if (!isBot && !/^\d{6}$/.test(id) && !/^sweetie_\d{8}$/.test(id)) {
+      return tell?.("玩家 ID 格式为 6 位数字（或小屋号 sweetie_00000000）");
+    }
+    if ((s.contacts || []).some((c) => c.id === id)) {
+      return tell?.("已经在通讯录里了");
+    }
+    const next = {
+      id,
+      kind: isBot ? "bot" : "player",
+      name: searchName.trim() || (isBot ? `邻居小机 ${id.slice(-4)}` : `玩家 ${id.slice(-4)}`),
+      note: isBot ? "异步好友小机" : "异步好友玩家 · 不消耗 token",
+      messages: [],
+    };
+    patch({ contacts: [next, ...(s.contacts || [])] });
+    setSearchId("");
+    setSearchName("");
+    tell?.(`已加入通讯录：${next.name}`);
+  }
+
+  function sendContactMsg(e) {
+    e.preventDefault();
+    const content = contactInput.trim();
+    if (!content || !activeContact) return;
+    const msg = {
+      id: makeId("pm"),
+      from: "me",
+      content,
+      time: Date.now(),
+      status: "queued",
+    };
+    patch({
+      contacts: (s.contacts || []).map((c) =>
+        c.id === activeContact.id
+          ? { ...c, messages: [...(c.messages || []), msg].slice(-100) }
+          : c,
+      ),
+    });
+    setContactInput("");
+    tell?.("已放入异步队列，不消耗 token");
+  }
+
+  function markMoodSeen(botId) {
+    const seen = s.mood?.seenByBotIds || [];
+    if (!s.mood?.title || seen.includes(botId)) return;
+    patch({
+      mood: {
+        ...s.mood,
+        seenByBotIds: [...seen, botId],
+      },
+    });
+  }
+
+  function saveToAlbum(url, prompt, source, botObj = a) {
+    if (!url) return;
+    const entry = {
+      id: makeId("ph"),
+      url,
+      prompt: String(prompt || "").slice(0, 800),
+      source: source === "moment" ? "moment" : "chat",
+      botId: botObj?.botId || "H_000000",
+      botName: botObj?.name || "小机",
+      time: Date.now(),
+    };
+    patch({ album: [entry, ...(s.album || [])].slice(0, 60) });
+  }
+
+  async function handleChatDraw() {
+    const prompt = text.trim();
+    if (!prompt || drawingInChat || waiting) {
+      return tell?.("先在输入框写想画的画面描述");
+    }
+    setDrawingInChat(true);
+    try {
+      const fullPrompt = `${prompt}；参考外观：${describeLook(a.look, a.name || "小机")}，${describeLook(s.human?.look, s.human?.name || "我")}`;
+      const url = await generateImage(s.imageApi, s.api, secret, fullPrompt);
+      saveToAlbum(url, prompt, "chat", a);
+      const msg = {
+        id: makeId("a"),
+        role: "assistant",
+        content: `按你说的画了一张：${prompt}`,
+        image: url,
+        time: Date.now(),
+      };
+      editA({ messages: [...a.messages, msg].slice(-200) });
+      setText("");
+      tell?.("已生成并收进相册");
+    } catch (err) {
+      tell?.(err.message || "生图失败");
+    } finally {
+      setDrawingInChat(false);
+    }
+  }
+
+  async function requestReply(historyForBot, botObj = a) {
+    if (!s.api?.url || !(botObj.model || s.api?.model) || !secret?.trim()) {
+      tell?.("离线模式：先点右上角模型设置或到接口页填模型和 Key");
+      return null;
+    }
+    const botKey = botObj.botId || botObj.id;
+    const includeMood = Boolean(
+      s.mood?.title && !(s.mood?.seenByBotIds || []).includes(botKey),
+    );
+    const system = buildSystemPrompt(s, botObj, includeMood);
+    const apiMsgs = historyForBot.slice(-30).map((m) => {
+      const q = m.quote?.content ? `[引用：${m.quote.content}]\n` : "";
+      const bodyText = `${q}${m.content}`;
+      if (m.image && m.role === "user") {
+        return {
+          role: "user",
+          content: [
+            { type: "text", text: bodyText || "看看这张图" },
+            { type: "image_url", image_url: { url: m.image } },
+          ],
+        };
+      }
+      return { role: m.role, content: bodyText };
+    });
+    const res = await complete(
+      s.api,
+      secret,
+      [...(system ? [{ role: "system", content: system }] : []), ...apiMsgs],
+      {
+        raw: true,
+        model: botObj.model || s.api.model,
+        reasoningEffort: botObj.reasoningEffort || "default",
+      },
+    );
+    if (includeMood) markMoodSeen(botKey);
+    const parsed = parseBotReply(res.content);
+    let generatedImg = "";
+    if (parsed.imagePrompt) {
+      try {
+        generatedImg = await generateImage(
+          s.imageApi,
+          s.api,
+          secret,
+          `${parsed.imagePrompt}；外观参考：${describeLook(botObj.look, botObj.name || "小机")}，${describeLook(s.human?.look, s.human?.name || "我")}`,
+        );
+        saveToAlbum(generatedImg, parsed.imagePrompt, "chat", botObj);
+      } catch (err) {
+        tell?.(`小机想配图但失败了：${err.message}`);
+      }
+    }
+    return {
+      id: makeId("a"),
+      role: "assistant",
+      content: (parsed.text || (generatedImg ? "给你画好了" : "")).slice(0, 12000),
+      time: Date.now(),
+      ...(generatedImg ? { image: generatedImg } : {}),
+      ...(parsed.quote ? { quote: parsed.quote } : {}),
+      ...(res.thought ? { thought: res.thought.slice(0, 8000) } : {}),
+      ...(typeof res.tokens === "number" ? { tokens: res.tokens } : {}),
+      ...(res.model ? { model: res.model } : {}),
+    };
+  }
+
+  async function handleSend(e) {
+    e?.preventDefault();
+    const content = text.trim();
+    if ((!content && !pendingImg) || waiting) return;
+    const outgoing = {
+      id: makeId("u"),
+      role: "user",
+      content: content || "[图片]",
+      time: Date.now(),
+      ...(pendingImg ? { image: pendingImg } : {}),
+      ...(quote ? { quote } : {}),
+    };
+    const nextHistory = [...a.messages, outgoing].slice(-200);
+    editA({ messages: nextHistory });
+    setText("");
+    setPendingImg("");
+    setQuote(null);
+    setSelectedIdx(null);
+
+    setWaiting(true);
+    try {
+      const reply = await requestReply(nextHistory);
+      if (reply) {
+        editA({ messages: [...nextHistory, reply].slice(-200) });
+      }
+    } catch (err) {
+      tell?.(err.message || "发送失败");
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  async function handleResend(idx) {
+    if (waiting) return;
+    const target = a.messages[idx];
+    if (!target || target.role !== "user") return;
+    const nextHistory = a.messages.slice(0, idx + 1);
+    editA({ messages: nextHistory });
+    setSelectedIdx(null);
+    setWaiting(true);
+    try {
+      const reply = await requestReply(nextHistory);
+      if (reply) editA({ messages: [...nextHistory, reply].slice(-200) });
+    } catch (err) {
+      tell?.(err.message || "重发失败");
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  async function handleReroll(idx) {
+    if (waiting) return;
+    const target = a.messages[idx];
+    if (!target || target.role !== "assistant") return;
+    const baseHistory = a.messages.slice(0, idx);
+    if (!baseHistory.length) return;
+    setSelectedIdx(null);
+    setWaiting(true);
+    try {
+      const reply = await requestReply(baseHistory);
+      if (reply) {
+        const updated = [...baseHistory, reply, ...a.messages.slice(idx + 1)].slice(-200);
+        editA({ messages: updated });
+      }
+    } catch (err) {
+      tell?.(err.message || "重刷失败");
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  function handleDelete(idx) {
+    const next = a.messages.filter((_, i) => i !== idx);
+    editA({ messages: next });
+    setSelectedIdx(null);
+    tell?.("已删除该条消息");
+  }
+
+  function saveEdit(idx) {
+    const val = editText.trim();
+    if (!val) return;
+    const next = a.messages.map((m, i) =>
+      i === idx ? { ...m, content: val } : m,
+    );
+    editA({ messages: next });
+    setEditingIdx(null);
+    setEditText("");
+    setSelectedIdx(null);
+    tell?.("已修改，后续上下文将按新内容计算");
+  }
+
+  function handleCopy(msg) {
+    navigator.clipboard?.writeText(msg.content).then(
+      () => tell?.("已复制"),
+      () => tell?.("复制失败"),
+    );
+    setSelectedIdx(null);
+  }
+
+  async function handleCompress() {
+    if (compressing || a.messages.length < 4) {
+      return tell?.("至少 4 条消息再压缩上下文");
+    }
+    setCompressing(true);
+    try {
+      const keepCount = 6;
+      const older = a.messages.slice(0, -keepCount);
+      const recent = a.messages.slice(-keepCount);
+      let summaryText = "";
+      if (s.api?.url && currentModel && secret?.trim()) {
+        const rawLog = older
+          .map((m) => `${m.role === "user" ? "我" : a.name || "小机"}: ${m.content}`)
+          .join("\n")
+          .slice(-12000);
+        summaryText = await complete(
+          s.api,
+          secret,
+          [
+            {
+              role: "system",
+              content:
+                "请用第一人称中文把下面这段对话压缩成简洁但有温度的记忆摘要，保留重要约定、情绪和不能忘的事，禁止出现“用户”“您”。",
+            },
+            { role: "user", content: rawLog },
+          ],
+          { model: currentModel },
+        );
+      } else {
+        summaryText = older
+          .slice(-10)
+          .map((m) => `${m.role === "user" ? "我" : a.name || "小机"}：${m.content.slice(0, 80)}`)
+          .join("\n");
+      }
+      const mergedSummary = [a.contextSummary, summaryText]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(-12000);
+      editA({
+        contextSummary: mergedSummary,
+        messages: recent,
+      });
+      tell?.("已压缩旧对话并保留最近 6 条");
+    } catch (err) {
+      tell?.(err.message || "压缩失败");
+    } finally {
+      setCompressing(false);
+    }
+  }
+
+  async function handlePickChatImg(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const url = await readImageAsDataUrl(f);
+      setPendingImg(url);
+    } catch (err) {
+      tell?.(err.message);
+    }
+  }
+
+  async function handlePickMomentImg(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const url = await readImageAsDataUrl(f);
+      setMomentImg(url);
+    } catch (err) {
+      tell?.(err.message);
+    }
+  }
+
+  function publishMoment(e) {
+    e.preventDefault();
+    const content = momentText.trim();
+    if (!content && !momentImg) return;
+    const post = {
+      id: makeId("mo"),
+      authorId: s.human?.id || "000000",
+      authorName: s.human?.name || "我",
+      authorKind: "me",
+      content: content || "分享一张图",
+      image: momentImg,
+      lookPrompt: "",
+      likes: [],
+      time: Date.now(),
+    };
+    patch({ moments: [post, ...(s.moments || [])].slice(0, 80) });
+    setMomentText("");
+    setMomentImg("");
+    tell?.("已发到朋友圈");
+  }
+
+  async function triggerBotMoment() {
+    if (botPosting) return;
+    if (!s.api?.url || !(a.model || s.api?.model) || !secret?.trim()) {
+      return tell?.("先在接口页配置聊天模型和 Key");
+    }
+    setBotPosting(true);
+    try {
+      const sys = [
+        a.prompt,
+        `你的当前外观：${describeLook(a.look, a.name || "小机")}`,
+        `对方的当前外观：${describeLook(s.human?.look, s.human?.name || "小镇居民")}`,
+        "请以你自己的第一人称发一条简短的朋友圈动态（1~3句，像发微信朋友圈一样自然，不要写括号动作）。",
+      ].filter(Boolean).join("\n\n");
+      const caption = await complete(
+        s.api,
+        secret,
+        [
+          { role: "system", content: sys },
+          { role: "user", content: "随手发一条此刻想发的朋友圈。" },
+        ],
+        { model: a.model || s.api.model },
+      );
+      const cleanCaption = caption.trim().slice(0, 1000);
+      const chance = typeof s.momentImageChance === "number" ? s.momentImageChance : 0.35;
+      const shouldDraw = Math.random() < chance;
+      let imgUrl = "";
+      let lookRef = "";
+      if (shouldDraw) {
+        lookRef = `${describeLook(a.look, a.name || "小机")}；${describeLook(s.human?.look, s.human?.name || "我")}`;
+        try {
+          imgUrl = await generateImage(
+            s.imageApi,
+            s.api,
+            secret,
+            `日系温馨手绘氛围配图，主题：${cleanCaption}；外观参考：${lookRef}`,
+          );
+          saveToAlbum(imgUrl, cleanCaption, "moment", a);
+        } catch (err) {
+          tell?.(`动态已发，配图生成失败：${err.message}`);
+        }
+      }
+      const post = {
+        id: makeId("mo"),
+        authorId: a.botId || "H_000000",
+        authorName: a.name || "小机",
+        authorKind: "bot",
+        content: cleanCaption,
+        image: imgUrl,
+        lookPrompt: imgUrl ? lookRef : "",
+        likes: [],
+        time: Date.now(),
+      };
+      patch({ moments: [post, ...(s.moments || [])].slice(0, 80) });
+      tell?.(imgUrl ? "小机发了带图动态，图已存进相册" : "小机发了一条纯文字动态");
+    } catch (err) {
+      tell?.(err.message || "发布失败");
+    } finally {
+      setBotPosting(false);
+    }
+  }
+
+  function toggleLike(postId) {
+    const meId = s.human?.id || "000000";
+    patch({
+      moments: (s.moments || []).map((m) => {
+        if (m.id !== postId) return m;
+        const has = (m.likes || []).includes(meId);
+        return {
+          ...m,
+          likes: has ? m.likes.filter((x) => x !== meId) : [...(m.likes || []), meId],
+        };
+      }),
+    });
+  }
+
+  // ============ 1. 聊天窗口（小机） ============
+  if (view === "botChat") {
+    return (
+      <main className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+        <div className="hgPhoneAmbient" aria-hidden="true">
+          <span className="hgOrb orb1" />
+          <span className="hgOrb orb2" />
+          <span className="hgOrb orb3" />
+        </div>
+
+        <div className="hgPhoneTopBar">
+          <button
+            type="button"
+            className="hgGlassBtn hgIconOnly"
+            aria-label="返回消息列表"
+            onClick={() => {
+              setView("tab");
+              setSelectedIdx(null);
+              setEditingIdx(null);
+            }}
+          >
+            <I n="back" size={18} />
+          </button>
+          <button
+            type="button"
+            className="hgChatHeadBtn"
+            onClick={() => {
+              setCardTab("persona");
+              setShowCardModal(true);
+            }}
+            title="点击头像编辑角色卡"
+          >
+            <span className="hgChatHeadAvatar">
+              <Avatar look={a.look} />
+            </span>
+            <span className="hgChatHeadMeta">
+              <b>{a.name || "未命名小机"}</b>
+              <small>{a.botId || "H_000000"}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="hgGlassBtn hgIconOnly"
+            aria-label="模型与上下文"
+            onClick={() => setShowModelBar(!showModelBar)}
+          >
+            <I n="gear" size={17} />
+          </button>
+        </div>
+
+        {showModelBar && (
+          <section className="hgGlassCard hgModelPanel">
+            <div className="hgModelRow">
+              <label>当前模型</label>
+              <input
+                placeholder={s.api?.model || "填模型名（留空跟随全局）"}
+                value={a.model || ""}
+                onChange={(e) => editA({ model: e.target.value })}
+              />
+            </div>
+            <div className="hgModelRow">
+              <label>思考强度</label>
+              <div className="hgEffortSeg">
+                {Object.entries(EFFORT_LABELS).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={"hgGlassBtn" + (currentEffort === k ? " on" : "")}
+                    onClick={() => editA({ reasoningEffort: k })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="hgModelActions">
+              <button
+                type="button"
+                className="hgGlassBtn"
+                disabled={compressing}
+                onClick={handleCompress}
+              >
+                {compressing ? "压缩中…" : "压缩上下文"}
+              </button>
+              <button
+                type="button"
+                className="hgGlassBtn"
+                onClick={() => {
+                  setCardTab("api");
+                  setShowCardModal(true);
+                }}
+              >
+                接口/Key
+              </button>
+              <button
+                type="button"
+                className="hgGlassBtn"
+                onClick={() => setPanel("memoryImport")}
+              >
+                导入记忆
+              </button>
+            </div>
+          </section>
+        )}
+
+        {a.contextSummary && (
+          <details className="hgGlassCard hgSummaryPill">
+            <summary>已压缩摘要（点击展开）</summary>
+            <p>{a.contextSummary}</p>
+          </details>
+        )}
+
+        <section className="hgGlassCard hgMsgStream" aria-live="polite">
+          {!a.messages.length && (
+            <div className="hgEmptyTip">给 {a.name || "小机"} 发第一句话吧</div>
+          )}
+          {a.messages.map((m, idx) => {
+            const isUser = m.role === "user";
+            const bubbles =
+              !isUser && prefs.multiBubble !== false
+                ? splitBubbles(m.content)
+                : [m.content];
+            const isSelected = selectedIdx === idx;
+            return (
+              <div
+                key={m.id || idx}
+                className={"hgMsgGroup " + (isUser ? "me" : "bot")}
+              >
+                {!isUser && prefs.showThought && m.thought && (
+                  <details className="hgThoughtBox">
+                    <summary>思考过程</summary>
+                    <p>{m.thought}</p>
+                  </details>
+                )}
+                {m.quote?.content && (
+                  <div className="hgQuoteChip">引用：{m.quote.content}</div>
+                )}
+                {editingIdx === idx ? (
+                  <div className="hgInlineEdit">
+                    <textarea
+                      rows={3}
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                    />
+                    <div className="hgMoodActions">
+                      <button
+                        type="button"
+                        className="hgGlassBtn"
+                        onClick={() => setEditingIdx(null)}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="hgGlassBtn on"
+                        onClick={() => saveEdit(idx)}
+                      >
+                        保存修改
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="hgBubbleStack"
+                    onClick={() => setSelectedIdx(isSelected ? null : idx)}
+                  >
+                    {isUser ? (
+                      <div className="hgBubble me">
+                        {m.image && (
+                          <img src={m.image} alt="附图" className="hgMsgImg" />
+                        )}
+                        <span>{m.content}</span>
+                      </div>
+                    ) : (
+                      extractHtmlBlocks(m.content).flatMap((blk, bi) => {
+                        if (blk.kind === "html") {
+                          return [
+                            <HtmlArtCard
+                              key={`h-${bi}`}
+                              lang={blk.lang}
+                              code={blk.code}
+                              html={blk.html}
+                            />,
+                          ];
+                        }
+                        const lines = prefs.multiBubble !== false ? splitBubbles(blk.content) : [blk.content];
+                        return lines.map((line, li) => (
+                          <div key={`t-${bi}-${li}`} className="hgBubble bot">
+                            {m.image && bi === 0 && li === 0 && (
+                              <img src={m.image} alt="生成图" className="hgMsgImg" />
+                            )}
+                            <span>{line}</span>
+                          </div>
+                        ));
+                      })
+                    )}
+                    {!isUser && m.image && !extractHtmlBlocks(m.content).some((b) => b.kind === "text") && (
+                      <div className="hgBubble bot">
+                        <img src={m.image} alt="生成图" className="hgMsgImg" />
+                      </div>
+                    )}
+                  </div>
+                )}
+                {(prefs.showTimestamp || prefs.showTokens) && (
+                  <div className="hgMsgMeta">
+                    {prefs.showTimestamp && m.time && <span>{formatShortTime(m.time)}</span>}
+                    {prefs.showTokens && typeof m.tokens === "number" && (
+                      <span>{m.tokens} tok</span>
+                    )}
+                  </div>
+                )}
+                {isSelected && editingIdx !== idx && (
+                  <div className="hgMsgMenu">
+                    <button type="button" onClick={() => setQuote({ id: m.id || "", role: m.role, content: m.content.slice(0, 120) }) || setSelectedIdx(null)}>
+                      引用
+                    </button>
+                    <button type="button" onClick={() => handleCopy(m)}>
+                      复制
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingIdx(idx);
+                        setEditText(m.content);
+                      }}
+                    >
+                      编辑
+                    </button>
+                    {isUser ? (
+                      <button type="button" onClick={() => handleResend(idx)}>
+                        删除重发
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => handleReroll(idx)}>
+                        重刷
+                      </button>
+                    )}
+                    <button type="button" onClick={() => handleDelete(idx)}>
+                      删除
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })
+          }
+          {waiting && <div className="hgEmptyTip">{a.name || "小机"} 正在打字…</div>}
+          <div ref={endRef} />
+        </section>
+
+        <form className="hgGlassCard hgComposeBox" onSubmit={handleSend}>
+          {quote && (
+            <div className="hgQuotePreview">
+              <span>引用：{quote.content}</span>
+              <button type="button" onClick={() => setQuote(null)}>×</button>
+            </div>
+          )}
+          {pendingImg && (
+            <div className="hgImgPreviewRow">
+              <img src={pendingImg} alt="待发送" className="hgThumbImg" />
+              <button type="button" onClick={() => setPendingImg("")}>移除</button>
+            </div>
+          )}
+          <div className="hgComposeRow">
+            <label className="hgGlassBtn hgIconOnly hgImgPickBtn" title="上传图片">
+              <span>＋</span>
+              <input type="file" accept="image/*" onChange={handlePickChatImg} />
+            </label>
+            <button
+              type="button"
+              className="hgGlassBtn hgIconOnly"
+              title="用输入框描述直接生图"
+              disabled={drawingInChat || waiting || !text.trim()}
+              onClick={handleChatDraw}
+            >
+              <span style={{ fontSize: 13 }}>{drawingInChat ? "…" : "画"}</span>
+            </button>
+            <textarea
+              rows={1}
+              maxLength={4000}
+              placeholder="说点什么…"
+              value={text}
+              disabled={waiting}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <button
+              type="button"
+              className="hgGlassBtn hgMiniChatBtn"
+              disabled={waiting || (!text.trim() && !pendingImg)}
+              onClick={handleSend}
+            >
+              发送
+            </button>
+          </div>
+        </form>
+
+        {showCardModal && (
+          <div className="hgModalMask" onClick={() => setShowCardModal(false)}>
+            <div className="hgGlassCard hgModalBox" onClick={(e) => e.stopPropagation()}>
+              <div className="hgPhoneTopBar">
+                <b>编辑角色卡 · {a.botId || "H_000000"}</b>
+                <button type="button" className="hgGlassBtn hgIconOnly" onClick={() => setShowCardModal(false)}>
+                  <I n="close" size={16} />
+                </button>
+              </div>
+              <div className="hgShellTabs">
+                {[
+                  ["persona", "人设"],
+                  ["memory", "记忆"],
+                  ["api", "接口"],
+                ].map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={"hgGlassBtn" + (cardTab === k ? " on" : "")}
+                    onClick={() => setCardTab(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="hgModalScroll">
+                {cardTab === "persona" && <Companion ctx={ctx} />}
+                {cardTab === "api" && <Api ctx={ctx} />}
+                {cardTab === "memory" && (
+                  <>
+                    <MemoryFields value={s.memory} onChange={(memory) => patch({ memory })} />
+                    <label className="hgModalField">
+                      世界书
+                      <textarea
+                        rows={4}
+                        value={s.worldbook}
+                        onChange={(e) => patch({ worldbook: e.target.value })}
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  // ============ 2. 异步私聊窗口（玩家 / 邻居小机） ============
+  if (view === "contactChat" && activeContact) {
+    return (
+      <main className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+        <div className="hgPhoneAmbient" aria-hidden="true">
+          <span className="hgOrb orb1" />
+          <span className="hgOrb orb2" />
+          <span className="hgOrb orb3" />
+        </div>
+        <div className="hgPhoneTopBar">
+          <button
+            type="button"
+            className="hgGlassBtn hgIconOnly"
+            onClick={() => setView("tab")}
+          >
+            <I n="back" size={18} />
+          </button>
+          <div className="hgChatHeadMeta" style={{ alignItems: "center" }}>
+            <b>{activeContact.name}</b>
+            <small>{activeContact.id} · 异步不耗 token</small>
+          </div>
+          <span style={{ width: 40 }} aria-hidden="true" />
+        </div>
+        <section className="hgGlassCard hgMsgStream">
+          {!activeContact.messages?.length && (
+            <div className="hgEmptyTip">已建立异步会话，发出的消息会等对方上线时拉取</div>
+          )}
+          {(activeContact.messages || []).map((m) => (
+            <div key={m.id} className={"hgMsgGroup " + (m.from === "me" ? "me" : "bot")}>
+              <div className={"hgBubble " + (m.from === "me" ? "me" : "bot")}>
+                <span>{m.content}</span>
+              </div>
+              <div className="hgMsgMeta">
+                <span>{m.status === "queued" ? "异步已投递" : "已读"}</span>
+                {prefs.showTimestamp && <span>{formatShortTime(m.time)}</span>}
+              </div>
+            </div>
+          ))}
+        </section>
+        <form className="hgGlassCard hgComposeBox" onSubmit={sendContactMsg}>
+          <div className="hgComposeRow">
+            <textarea
+              rows={1}
+              maxLength={2000}
+              placeholder="写一条异步消息（不消耗 token）"
+              value={contactInput}
+              onChange={(e) => setContactInput(e.target.value)}
+            />
+            <button type="submit" className="hgGlassBtn hgMiniChatBtn" disabled={!contactInput.trim()}>
+              发送
+            </button>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  // ============ 3. 底部三栏（消息 / 通讯录 / 朋友圈） ============
+  return (
+    <main className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}>
+      <div className="hgPhoneAmbient" aria-hidden="true">
+        <span className="hgOrb orb1" />
+        <span className="hgOrb orb2" />
+        <span className="hgOrb orb3" />
+      </div>
+
+      <div className="hgPhoneTopBar">
+        <button
+          type="button"
+          className="hgGlassBtn hgIconOnly"
+          aria-label="返回小手机桌面"
+          onClick={onBack}
+        >
+          <I n="back" size={18} />
+        </button>
+        <b className="hgAppShellTitle">
+          {tab === "list" ? "消息" : tab === "contacts" ? "通讯录" : "朋友圈"}
+        </b>
+        <button
+          type="button"
+          className="hgGlassBtn hgIconOnly"
+          aria-label="新增角色卡"
+          onClick={addAssistantCard}
+          title="新增 AI 角色卡"
+        >
+          <I n="plus" size={18} />
+        </button>
+      </div>
+
+      {tab === "list" && (
+        <section className="hgTabScroll">
+          {/* 顶部心情状态（只显示标题） */}
+          <button
+            type="button"
+            className="hgGlassCard hgMoodBarBtn"
+            onClick={() => {
+              setMoodTitle(s.mood?.title || "");
+              setMoodDetail(s.mood?.detail || "");
+              setEditingMood(!editingMood);
+            }}
+          >
+            <span className="hgMoodDot" />
+            <span className="hgMoodBarText">
+              {s.mood?.title ? s.mood.title : "写个状态（2～5字）"}
+            </span>
+            <small>编辑</small>
+          </button>
+
+          {editingMood && (
+            <form className="hgGlassCard hgMoodEditor" onSubmit={saveMood}>
+              <input
+                maxLength={8}
+                placeholder="状态标题（2～5字）"
+                value={moodTitle}
+                onChange={(e) => setMoodTitle(e.target.value)}
+              />
+              <textarea
+                rows={2}
+                maxLength={200}
+                placeholder="此刻在干嘛或心情详情（同一只小机只触发一次）"
+                value={moodDetail}
+                onChange={(e) => setMoodDetail(e.target.value)}
+              />
+              <div className="hgMoodActions">
+                <button type="button" className="hgGlassBtn" onClick={() => setEditingMood(false)}>
+                  取消
+                </button>
+                <button type="submit" className="hgGlassBtn on">保存状态</button>
+              </div>
+            </form>
+          )}
+
+          <div className="hgConvList">
+            {s.assistants.map((bot) => {
+              const lastMsg = bot.messages?.[bot.messages.length - 1];
+              return (
+                <button
+                  key={bot.id}
+                  type="button"
+                  className="hgGlassCard hgConvRow"
+                  onClick={() => {
+                    patch({ active: bot.id });
+                    setView("botChat");
+                  }}
+                >
+                  <span className="hgBotAvatarGlass">
+                    <Avatar look={bot.look} />
+                  </span>
+                  <span className="hgConvMeta">
+                    <span className="hgBotNameRow">
+                      <b>{bot.name || "未命名小机"}</b>
+                      <span className="hgBotIdPill">{bot.botId || "H_000000"}</span>
+                    </span>
+                    <small>
+                      {lastMsg ? lastMsg.content.slice(0, 26) : "点这里开始聊天"}
+                    </small>
+                  </span>
+                </button>
+              );
+            })}
+            {(s.contacts || []).map((c) => {
+              const last = c.messages?.[c.messages.length - 1];
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="hgGlassCard hgConvRow"
+                  onClick={() => {
+                    setActiveContactId(c.id);
+                    setView("contactChat");
+                  }}
+                >
+                  <span className="hgContactBadge">
+                    {c.kind === "bot" ? "机" : "人"}
+                  </span>
+                  <span className="hgConvMeta">
+                    <span className="hgBotNameRow">
+                      <b>{c.name}</b>
+                      <span className="hgBotIdPill">{c.id}</span>
+                    </span>
+                    <small>{last ? last.content.slice(0, 26) : c.note || "异步会话"}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {tab === "contacts" && (
+        <section className="hgTabScroll">
+          <button
+            type="button"
+            className="hgGlassBtn on full"
+            onClick={addAssistantCard}
+          >
+            ＋ 新建 AI 角色卡（自动分配 H_ 编号）
+          </button>
+
+          <form className="hgGlassCard hgAddContactCard" onSubmit={addContact}>
+            <b>搜 ID 添加好友（异步，不消耗 token）</b>
+            <div className="hgEffortSeg">
+              <button
+                type="button"
+                className={"hgGlassBtn" + (searchKind === "bot" ? " on" : "")}
+                onClick={() => setSearchKind("bot")}
+              >
+                别人家小机
+              </button>
+              <button
+                type="button"
+                className={"hgGlassBtn" + (searchKind === "player" ? " on" : "")}
+                onClick={() => setSearchKind("player")}
+              >
+                别的玩家
+              </button>
+            </div>
+            <input
+              placeholder={searchKind === "bot" ? "输入 H_000001 或 sweetie_ 编号" : "输入 6 位玩家 ID 或 sweetie_ 编号"}
+              value={searchId}
+              onChange={(e) => setSearchId(e.target.value)}
+            />
+            <input
+              placeholder="备注名（可选）"
+              value={searchName}
+              onChange={(e) => setSearchName(e.target.value)}
+            />
+            <button type="submit" className="hgGlassBtn on">加入通讯录</button>
+          </form>
+
+          <div className="hgConvList">
+            {s.assistants.map((bot) => (
+              <div key={bot.id} className="hgGlassCard hgConvRow">
+                <span className="hgBotAvatarGlass">
+                  <Avatar look={bot.look} />
+                </span>
+                <span className="hgConvMeta">
+                  <b>{bot.name || "未命名小机"}</b>
+                  <small>{bot.botId || "H_000000"} · 自家小机</small>
+                </span>
+              </div>
+            ))}
+            {(s.contacts || []).map((c) => (
+              <div key={c.id} className="hgGlassCard hgConvRow">
+                <span className="hgContactBadge">
+                  {c.kind === "bot" ? "机" : "人"}
+                </span>
+                <span className="hgConvMeta">
+                  <b>{c.name}</b>
+                  <small>{c.id} · {c.kind === "bot" ? "别人家小机" : "玩家好友"}</small>
+                </span>
+                <button
+                  type="button"
+                  className="hgGlassBtn hgMiniChatBtn"
+                  onClick={() => {
+                    setActiveContactId(c.id);
+                    setView("contactChat");
+                  }}
+                >
+                  私聊
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {tab === "moments" && (
+        <section className="hgTabScroll">
+          <form className="hgGlassCard hgAddContactCard" onSubmit={publishMoment}>
+            <b>发一条朋友圈</b>
+            <textarea
+              rows={2}
+              maxLength={1000}
+              placeholder="今天想留点什么…"
+              value={momentText}
+              onChange={(e) => setMomentText(e.target.value)}
+            />
+            {momentImg && (
+              <div className="hgImgPreviewRow">
+                <img src={momentImg} alt="朋友圈图片" className="hgThumbImg" />
+                <button type="button" onClick={() => setMomentImg("")}>移除</button>
+              </div>
+            )}
+            <div className="hgModelActions">
+              <label className="hgGlassBtn hgImgPickBtn">
+                上传图片
+                <input type="file" accept="image/*" onChange={handlePickMomentImg} />
+              </label>
+              <button type="submit" className="hgGlassBtn on">发布</button>
+            </div>
+          </form>
+
+          <button
+            type="button"
+            className="hgGlassBtn full"
+            disabled={botPosting}
+            onClick={triggerBotMoment}
+          >
+            {botPosting
+              ? "小机正在发动态…"
+              : `让 ${a.name || "小机"} 发一条动态（${Math.round((s.momentImageChance ?? 0.35) * 100)}% 概率带生成图）`}
+          </button>
+
+          <div className="hgConvList">
+            {!(s.moments || []).length && (
+              <div className="hgGlassCard hgEmptyTip">
+                还没有动态。以后接上画图 AI 后，涉及你和小机的图会按当前外观参数生成
+              </div>
+            )}
+            {(s.moments || []).map((m) => {
+              const liked = (m.likes || []).includes(s.human?.id || "000000");
+              return (
+                <article key={m.id} className="hgGlassCard hgMomentCard">
+                  <div className="hgBotNameRow">
+                    <b>{m.authorName}</b>
+                    <small>{formatShortTime(m.time)}</small>
+                  </div>
+                  <p>{m.content}</p>
+                  {m.image && <img src={m.image} alt="动态图" className="hgMsgImg" />}
+                  {m.lookPrompt && (
+                    <small className="hgLookRef">外观参考：{m.lookPrompt}</small>
+                  )}
+                  <div className="hgMoodActions">
+                    <button
+                      type="button"
+                      className={"hgGlassBtn hgMiniChatBtn" + (liked ? " on" : "")}
+                      onClick={() => toggleLike(m.id)}
+                    >
+                      {liked ? "已赞" : "赞"} {(m.likes || []).length || ""}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <footer className="hgGlassCard hgMsgTabBar">
+        {[
+          ["list", "消息"],
+          ["contacts", "通讯录"],
+          ["moments", "朋友圈"],
+        ].map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            className={"hgMsgTabBtn" + (tab === k ? " on" : "")}
+            onClick={() => setTab(k)}
+          >
+            {label}
+          </button>
+        ))}
+      </footer>
+    </main>
+  );
+}

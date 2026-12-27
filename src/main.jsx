@@ -25,6 +25,7 @@ import {
   nextBotId,
 } from "./state.js";
 import { PhoneHome, PhoneAppShell } from "./features/Phone.jsx";
+import { MessagesApp } from "./features/Messages.jsx";
 import { APP_VERSION } from "./updater.js";
 import { Account } from "./features/Account.jsx";
 import { AuthGate } from "./features/AuthGate.jsx";
@@ -412,6 +413,9 @@ function Chat({ ctx }) {
         onOpenApp={(appId) => setPhoneView(appId)}
       />
     );
+  }
+  if (phoneView === "messages") {
+    return <MessagesApp ctx={ctx} onBack={() => setPhoneView("home")} />;
   }
   if (phoneView !== "messages") {
     return (
