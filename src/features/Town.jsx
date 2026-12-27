@@ -960,11 +960,6 @@ export function Town({ ctx }) {
             <span>串门</span>
           </button>
         </div>
-        {yardMode && (
-          <div className="cottageIdPlain">
-            {visiting ? `串门 · ${activeCottageId}` : activeCottageId}
-          </div>
-        )}
       </div>
 
       {/* Bottom-Right HUD: 我的 / 换装 / 布置 / 小手机 (top to bottom) */}

@@ -1200,7 +1200,7 @@ export function MessagesApp({ ctx, onBack }) {
           <div className="hgModalMask" onClick={() => setShowCardModal(false)}>
             <div className="hgGlassCard hgModalBox" onClick={(e) => e.stopPropagation()}>
               <div className="hgPhoneTopBar">
-                <b>编辑角色卡 · {a.botId || "H_000000"}</b>
+                <b>编辑角色卡</b>
                 <button type="button" className="hgGlassBtn hgIconOnly" onClick={() => setShowCardModal(false)}>
                   <I n="close" size={16} />
                 </button>
@@ -1209,8 +1209,8 @@ export function MessagesApp({ ctx, onBack }) {
                 <div style={{ padding: "0 4px" }}>
                   <button
                     type="button"
-                    className="hgMiniDelBtn"
-                    style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                    className="hgGlassBtn"
+                    style={{ color: "#d94b4b", borderColor: "#e58282", width: "100%" }}
                     onClick={() => deleteAssistant(a.id)}
                   >
                     删除这只小机（从角色卡注销）
@@ -1414,7 +1414,6 @@ export function MessagesApp({ ctx, onBack }) {
                   <span className="hgConvMeta">
                     <span className="hgBotNameRow">
                       <b>{bot.name || "未命名小机"}</b>
-                      <span className="hgBotIdPill">{bot.botId || "H_000000"}</span>
                     </span>
                     <small>
                       {lastMsg ? lastMsg.content.slice(0, 26) : "点这里开始聊天"}

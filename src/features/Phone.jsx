@@ -16,6 +16,7 @@ import {
   AnniversaryModule,
 } from "./PhoneModules.jsx";
 import { MemoryWorldbookModule } from "./MemoryWorldbook.jsx";
+import { MusicModule } from "./MusicModule.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -294,7 +295,6 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
         <div className="hgBotMiniText">
           <div className="hgBotNameRow">
             <b>{a.name || "未命名小机"}</b>
-            <span className="hgBotIdPill">{botId}</span>
           </div>
           <small>{s.human.name || "小镇居民"} · 在线陪伴</small>
         </div>
@@ -609,6 +609,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
         {appId === "memo" && <MemoModule ctx={ctx} />}
         {appId === "diary" && <DiaryModule ctx={ctx} />}
         {appId === "memory" && <MemoryWorldbookModule ctx={ctx} />}
+        {appId === "music" && <MusicModule ctx={ctx} />}
         {appId === "recorder" && <RecorderModule ctx={ctx} />}
         {appId === "anniversary" && <AnniversaryModule ctx={ctx} />}
 
