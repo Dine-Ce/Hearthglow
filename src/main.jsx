@@ -25,6 +25,7 @@ import {
 } from "./state.js";
 import { APP_VERSION } from "./updater.js";
 import { Account } from "./features/Account.jsx";
+import { AuthGate } from "./features/AuthGate.jsx";
 import { loadSession } from "./supabase.js";
 import "./style.css";
 const titles = {
@@ -633,7 +634,9 @@ function App() {
       {storageError && (
         <div className="warning storage">本机保存失败，请去存档页手动导出</div>
       )}
-      {!s.done ? (
+      {!session?.user ? (
+        <AuthGate ctx={ctx} />
+      ) : !s.done ? (
         <Onboard ctx={ctx} />
       ) : page === "chat" ? (
         <Chat ctx={ctx} />

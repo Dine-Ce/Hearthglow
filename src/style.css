@@ -2365,3 +2365,80 @@ main.chat {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
+
+/* ===== 进游戏前统一淡紫登录/注册小卡片 ===== */
+.authCardShell {
+  padding-top: 0;
+}
+.authCardBody {
+  padding: 22px 18px 14px;
+  gap: 13px;
+}
+.authTabs {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #eee7f6;
+  border: 1px solid #d9cfe8;
+}
+.authTabs button {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #84749a;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+.authTabs button.on {
+  background: #fcfbff;
+  color: #524368;
+  box-shadow: 0 2px 6px #a998c233;
+}
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.authField {
+  margin: 0;
+}
+.authField input {
+  margin: 0 !important;
+  padding: 2px 2px !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: 0 0 0 1000px #f8f5fc inset !important;
+  -webkit-text-fill-color: #4f4461 !important;
+  font-size: 15px;
+  font-weight: 600;
+  color: #4f4461;
+}
+.authOtpRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.authOtpBtn {
+  flex: 0 0 74px;
+  border-radius: 14px;
+  background: #ebe4f4;
+  border: 1.5px solid #d4c8e4;
+  color: #695782;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 8px;
+  min-height: 44px;
+}
+.authOtpBtn:disabled {
+  opacity: 0.6;
+}
+.authSubmitBtn {
+  margin-top: 2px;
+}
