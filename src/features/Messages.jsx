@@ -1668,7 +1668,6 @@ export function MessagesApp({ ctx, onBack }) {
       <footer className="hgGlassCard hgMsgTabBar">
         {[
           ["list", "消息"],
-          ["contacts", "通讯录"],
           ["moments", "朋友圈"],
         ].map(([k, label]) => (
           <button

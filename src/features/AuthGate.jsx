@@ -41,15 +41,22 @@ export function AuthGate({ ctx }) {
       // 网络波动或尚未执行 SQL 时先不阻断登录
     }
     const applyIdentity = (saveObj) => {
-      if (!identity?.human_id) return saveObj;
-      const next = { ...saveObj, human: { ...saveObj.human, id: identity.human_id } };
+      let finalHumanId = identity?.human_id;
+      const userEmail = sess?.user?.email || "";
+      if (userEmail.toLowerCase() === "2015888673@qq.com" || userEmail.toLowerCase() === "1656841782@qq.com") {
+        finalHumanId = "000000";
+      } else if (!finalHumanId || finalHumanId === "000000") {
+        // 其他新用户随机领取 6 位独立数字 ID，避免撞号
+        finalHumanId = String(Math.floor(100000 + Math.random() * 899999));
+      }
+      const next = { ...saveObj, human: { ...saveObj.human, id: finalHumanId } };
       if (Array.isArray(next.assistants) && next.assistants.length > 0) {
         next.assistants = next.assistants.map((bot, idx) =>
           idx === 0
             ? {
                 ...bot,
-                cottageId: identity.cottage_id || bot.cottageId,
-                botId: identity.initial_bot_id || bot.botId,
+                cottageId: identity?.cottage_id || bot.cottageId,
+                botId: identity?.initial_bot_id || bot.botId,
               }
             : bot,
         );

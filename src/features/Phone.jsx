@@ -15,6 +15,7 @@ import {
   RecorderModule,
   AnniversaryModule,
 } from "./PhoneModules.jsx";
+import { MemoryWorldbookModule } from "./MemoryWorldbook.jsx";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -177,7 +178,6 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
 
   function launch(appId) {
     if (appId === "messages") return onOpenChat();
-    if (appId === "memory") return setPanel("memoryImport");
     onOpenApp(appId);
   }
 
@@ -608,6 +608,7 @@ export function PhoneAppShell({ ctx, appId, onBack }) {
         {appId === "forum" && <ForumModule ctx={ctx} />}
         {appId === "memo" && <MemoModule ctx={ctx} />}
         {appId === "diary" && <DiaryModule ctx={ctx} />}
+        {appId === "memory" && <MemoryWorldbookModule ctx={ctx} />}
         {appId === "recorder" && <RecorderModule ctx={ctx} />}
         {appId === "anniversary" && <AnniversaryModule ctx={ctx} />}
 

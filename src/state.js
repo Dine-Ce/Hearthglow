@@ -240,6 +240,9 @@ export function fresh() {
     album: [],
     momentImageChance: 0.35,
     recordChance: 0.2,
+    memoryEnabled: true,
+    memories: [],
+    worldBooks: [],
     toolsEnabled: {
       memo: true,
       diary: true,
@@ -272,6 +275,9 @@ export const clamp = (v, min, max, fallback = min) =>
     ? Math.max(min, Math.min(max, v))
     : fallback;
 const str = (v, max = 50000) => (typeof v === "string" ? v.slice(0, max) : "");
+export function makeId(prefix = "m") {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
 export const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 export function safeLook(raw, lib = "female") {
   const library = Object.hasOwn(LIB, raw?.library) ? raw.library : lib;
@@ -514,6 +520,34 @@ export function importSave(raw) {
       title: str(d.title, 80),
       content: str(d.content, 6000),
       time: Number.isFinite(d.time) ? d.time : Date.now(),
+    }));
+  s.memories = (Array.isArray(raw.memories) ? raw.memories : [])
+    .filter((m) => m && typeof m.id === "string" && typeof m.content === "string")
+    .slice(0, 500)
+    .map((m) => ({
+      id: str(m.id, 40),
+      title: str(m.title, 80),
+      tag: str(m.tag, 20),
+      group: str(m.group, 20),
+      content: str(m.content, 10000),
+      time: Number.isFinite(m.time) ? m.time : Date.now(),
+    }));
+  s.worldBooks = (Array.isArray(raw.worldBooks) ? raw.worldBooks : [])
+    .filter((w) => w && typeof w.id === "string" && typeof w.name === "string")
+    .slice(0, 50)
+    .map((w) => ({
+      id: str(w.id, 40),
+      name: str(w.name, 60),
+      description: str(w.description, 200),
+      enabled: w.enabled === true,
+      entries: (Array.isArray(w.entries) ? w.entries : [])
+        .filter((e) => e && typeof e.content === "string")
+        .slice(0, 200)
+        .map((e) => ({
+          id: str(e.id, 40),
+          keywords: str(e.keywords, 200),
+          content: str(e.content, 4000),
+        })),
     }));
   s.recordings = (Array.isArray(raw.recordings) ? raw.recordings : [])
     .filter((r) => r && typeof r.id === "string" && typeof r.text === "string")
