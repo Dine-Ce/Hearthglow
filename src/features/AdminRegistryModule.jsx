@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchAllTownProfiles } from "../supabase.js";
+import { fetchAllTownProfiles, syncTownProfile } from "../supabase.js";
 
 function formatTime(iso) {
   if (!iso) return "";
@@ -9,7 +9,7 @@ function formatTime(iso) {
 }
 
 export function AdminRegistryModule({ ctx }) {
-  const { session, tell } = ctx;
+  const { s, session, tell } = ctx;
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -24,6 +24,13 @@ export function AdminRegistryModule({ ctx }) {
     setLoading(true);
     setError("");
     try {
+      if (session?.user?.id) {
+        await syncTownProfile(session, {
+          humanId: String(s?.human?.id || "000000").padStart(6, "0"),
+          email: session.user.email || "",
+          displayName: s?.human?.name || "",
+        }).catch(() => {});
+      }
       const list = await fetchAllTownProfiles(session);
       setRows(list);
       setLastSync(Date.now());
@@ -54,7 +61,7 @@ export function AdminRegistryModule({ ctx }) {
     const q = query.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) =>
-      `${r.humanId} ${r.email} ${r.displayName} ${r.cottageId} ${r.initialBotId}`
+      `${r.humanId} ${r.email} ${r.displayName}`
         .toLowerCase()
         .includes(q),
     );
@@ -160,13 +167,6 @@ export function AdminRegistryModule({ ctx }) {
             <small style={{ opacity: 0.85 }}>
               昵称：{r.displayName || "未填"} · 邮箱：{r.email || "未同步"}
             </small>
-            {(r.cottageId || r.initialBotId) && (
-              <small style={{ opacity: 0.68 }}>
-                {r.cottageId ? `小屋：${r.cottageId}` : ""}
-                {r.cottageId && r.initialBotId ? " · " : ""}
-                {r.initialBotId ? `小机：${r.initialBotId}` : ""}
-              </small>
-            )}
             {r.createdAt && (
               <small style={{ opacity: 0.6 }}>
                 登记时间：{formatTime(r.createdAt)}
