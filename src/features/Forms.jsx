@@ -514,8 +514,13 @@ export function Onboard({ ctx }) {
       {step === 5 && (
         <div className="setupStudioWrap">
           <Studio
+            onboardingOnly
             look={a.look}
             onChange={(look) => editA({ look })}
+            imageApi={s.imageApi}
+            fallbackApi={s.api}
+            apiKey={ctx.secret}
+            tell={ctx.tell}
             extra={
               <>
                 <div className="seg" aria-label="小机部件库">
@@ -527,7 +532,7 @@ export function Onboard({ ctx }) {
                       key={k}
                       className={a.look.library === k ? "on" : ""}
                       onClick={() =>
-                        editA({ look: { ...a.look, library: k } })
+                        editA({ look: safeLook({ ...a.look, library: k }, k) })
                       }
                     >
                       {n}

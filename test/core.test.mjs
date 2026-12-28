@@ -53,7 +53,7 @@ test("拒绝其他格式存档，约束来自文件的数值和色值", () => {
     parts: { hair: { color: "url()", scale: 250, id: 13 } },
   });
   assert.equal(l.parts.hair.scale, 1.5);
-  assert.equal(l.parts.hair.id, 1);
+  assert.equal(l.parts.hair.id, 6);
   assert.match(l.parts.hair.color, /^#/);
 });
 test("记忆字段和 Markdown 标题分栏，不认识的文字待复核", () => {

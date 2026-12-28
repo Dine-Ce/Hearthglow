@@ -97,14 +97,156 @@ export const PHONE_APPS = [
 ];
 export const PARTS = {
   hair: "发型",
-  clothes: "衣服",
-  shoes: "鞋子",
+  clothes: "服装",
   eyes: "表情",
   accessory: "饰品",
+  set: "套装",
 };
+export const HAIR_ITEMS = {
+  female: [
+    { id: 0, name: "素体", price: 0 },
+    { id: 1, name: "奶油长发", price: 0 },
+    { id: 2, name: "短波波", price: 0 },
+    { id: 3, name: "微卷短发", price: 388, key: "f_wavebob" },
+    { id: 4, name: "双丸子编发", price: 520, key: "f_twinbun" },
+    { id: 5, name: "狼尾波浪", price: 288, key: "f_wolfwave" },
+    { id: 6, name: "双马尾", price: 188, key: "f_twintail" },
+  ],
+  male: [
+    { id: 0, name: "素体", price: 0 },
+    { id: 1, name: "侧分碎发", price: 0 },
+    { id: 2, name: "中分碎发", price: 0 },
+    { id: 3, name: "凌乱短碎", price: 188, key: "m_messy" },
+    { id: 4, name: "侧编长发", price: 288, key: "m_sidebraid" },
+    { id: 5, name: "狼尾层次", price: 528, key: "m_mullet" },
+    { id: 6, name: "蓬松短发", price: 388, key: "m_fluffy" },
+  ],
+};
+HAIR_ITEMS.all = [
+  { id: 0, name: "素体", price: 0 },
+  { id: 1, name: "奶油长发", price: 0 },
+  { id: 2, name: "短波波", price: 0 },
+  { id: 3, name: "侧分碎发", price: 0 },
+  { id: 4, name: "中分碎发", price: 0 },
+  { id: 5, name: "微卷短发", price: 388, key: "f_wavebob" },
+  { id: 6, name: "双丸子编发", price: 520, key: "f_twinbun" },
+  { id: 7, name: "狼尾波浪", price: 288, key: "f_wolfwave" },
+  { id: 8, name: "双马尾", price: 188, key: "f_twintail" },
+  { id: 9, name: "凌乱短碎", price: 188, key: "m_messy" },
+  { id: 10, name: "侧编长发", price: 288, key: "m_sidebraid" },
+  { id: 11, name: "狼尾层次", price: 528, key: "m_mullet" },
+  { id: 12, name: "蓬松短发", price: 388, key: "m_fluffy" },
+];
+export const EYE_ITEMS = {
+  female: [
+    { id: 0, name: "无表情", open: true, price: 0 },
+    { id: 1, name: "开心大笑", key: "f_2", open: true, price: 0 },
+    { id: 2, name: "眨眼浅笑", key: "f_3", open: true, price: 0 },
+    { id: 3, name: "生气鼓腮", key: "f_1", open: false, price: 128 },
+    { id: 4, name: "半眯淡定", key: "f_4", open: false, price: 128 },
+    { id: 5, name: "泪眼汪汪", key: "f_5", open: false, price: 188 },
+    { id: 6, name: "吐舌眨眼", key: "f_6", open: false, price: 168 },
+    { id: 7, name: "冷汗慌张", key: "f_7", open: false, price: 158 },
+    { id: 8, name: "疑惑睁眼", key: "f_8", open: false, price: 128 },
+    { id: 9, name: "哇哇大哭", key: "f_9", open: false, price: 228 },
+  ],
+  male: [
+    { id: 0, name: "无表情", open: true, price: 0 },
+    { id: 1, name: "元气微笑", key: "m_1", open: true, price: 0 },
+    { id: 2, name: "委屈懵圈", key: "m_2", open: true, price: 0 },
+    { id: 3, name: "爱心眼", key: "m_3", open: false, price: 258 },
+    { id: 4, name: "青筋无语", key: "m_4", open: false, price: 128 },
+    { id: 5, name: "开心张嘴", key: "m_5", open: false, price: 158 },
+    { id: 6, name: "委屈流汗", key: "m_6", open: false, price: 168 },
+    { id: 7, name: "得意吐舌", key: "m_7", open: false, price: 188 },
+    { id: 8, name: "星星猫嘴", key: "m_8", open: false, price: 288 },
+  ],
+};
+EYE_ITEMS.all = [
+  { id: 0, name: "无表情", open: true, price: 0 },
+  { id: 1, name: "开心大笑", key: "f_2", open: true, price: 0 },
+  { id: 2, name: "眨眼浅笑", key: "f_3", open: true, price: 0 },
+  { id: 3, name: "元气微笑", key: "m_1", open: true, price: 0 },
+  { id: 4, name: "委屈懵圈", key: "m_2", open: true, price: 0 },
+  { id: 5, name: "生气鼓腮", key: "f_1", open: false, price: 128 },
+  { id: 6, name: "半眯淡定", key: "f_4", open: false, price: 128 },
+  { id: 7, name: "泪眼汪汪", key: "f_5", open: false, price: 188 },
+  { id: 8, name: "吐舌眨眼", key: "f_6", open: false, price: 168 },
+  { id: 9, name: "冷汗慌张", key: "f_7", open: false, price: 158 },
+  { id: 10, name: "疑惑睁眼", key: "f_8", open: false, price: 128 },
+  { id: 11, name: "哇哇大哭", key: "f_9", open: false, price: 228 },
+  { id: 12, name: "爱心眼", key: "m_3", open: false, price: 258 },
+  { id: 13, name: "青筋无语", key: "m_4", open: false, price: 128 },
+  { id: 14, name: "开心张嘴", key: "m_5", open: false, price: 158 },
+  { id: 15, name: "委屈流汗", key: "m_6", open: false, price: 168 },
+  { id: 16, name: "得意吐舌", key: "m_7", open: false, price: 188 },
+  { id: 17, name: "星星猫嘴", key: "m_8", open: false, price: 288 },
+];
+export const CLOTHES_ITEMS = {
+  female: [
+    { id: 0, name: "默认", price: 0 },
+    { id: 1, name: "暗夜哥特", key: "f_gothic", price: 0 },
+    { id: 2, name: "白蔷薇礼裙", key: "f_wedding", price: 0 },
+    { id: 3, name: "雾棕风衣", key: "f_trench", price: 188 },
+    { id: 4, name: "甜酷骨架", key: "f_punk", price: 258 },
+    { id: 5, name: "奶油披肩", key: "f_shawl", price: 328 },
+    { id: 6, name: "粉兔洛丽塔", key: "f_bunny", price: 388 },
+  ],
+  male: [
+    { id: 0, name: "默认", price: 0 },
+    { id: 1, name: "银灰机车", key: "m_silver", price: 0 },
+    { id: 2, name: "蓝围巾大衣", key: "m_scarf", price: 0 },
+    { id: 3, name: "白衬衫斜挎", key: "m_white", price: 188 },
+    { id: 4, name: "宫廷荷叶边", key: "m_ruffle", price: 288 },
+    { id: 5, name: "黑背心酷盖", key: "m_tank", price: 168 },
+    { id: 6, name: "黑呢大衣", key: "m_coat", price: 328 },
+  ],
+};
+CLOTHES_ITEMS.all = [
+  { id: 0, name: "默认", price: 0 },
+  { id: 1, name: "暗夜哥特", key: "f_gothic", price: 0 },
+  { id: 2, name: "白蔷薇礼裙", key: "f_wedding", price: 0 },
+  { id: 3, name: "银灰机车", key: "m_silver", price: 0 },
+  { id: 4, name: "蓝围巾大衣", key: "m_scarf", price: 0 },
+  { id: 5, name: "雾棕风衣", key: "f_trench", price: 188 },
+  { id: 6, name: "甜酷骨架", key: "f_punk", price: 258 },
+  { id: 7, name: "奶油披肩", key: "f_shawl", price: 328 },
+  { id: 8, name: "粉兔洛丽塔", key: "f_bunny", price: 388 },
+  { id: 9, name: "白衬衫斜挎", key: "m_white", price: 188 },
+  { id: 10, name: "宫廷荷叶边", key: "m_ruffle", price: 288 },
+  { id: 11, name: "黑背心酷盖", key: "m_tank", price: 168 },
+  { id: 12, name: "黑呢大衣", key: "m_coat", price: 328 },
+];
+export const ACCESSORY_ITEMS = [
+  { id: 0, name: "无", price: 0 },
+  { id: 1, name: "银色耳骨钉", key: "silver_cuff", price: 0 },
+  { id: 2, name: "珍珠蝴蝶结", key: "pearl_bow", price: 128 },
+  { id: 3, name: "粉晶爱心", key: "pink_heart", price: 128 },
+  { id: 4, name: "黑银十字架", key: "gothic_cross", price: 158 },
+  { id: 5, name: "白蔷薇珠坠", key: "white_rose", price: 158 },
+  { id: 6, name: "日月星辰", key: "moon_star", price: 168 },
+  { id: 7, name: "奶油小樱桃", key: "cherry", price: 128 },
+  { id: 8, name: "紫晶水滴", key: "purple_drop", price: 168 },
+];
+export const SET_ITEMS = {
+  female: [
+    { id: 0, name: "无", price: 0 },
+    { id: 1, name: "奶油针织", key: "cream_knit", price: 0 },
+  ],
+  male: [
+    { id: 0, name: "无", price: 0 },
+    { id: 1, name: "清爽牛仔", key: "denim_boy", price: 0 },
+  ],
+};
+SET_ITEMS.all = [
+  { id: 0, name: "无", price: 0 },
+  { id: 1, name: "奶油针织", key: "cream_knit", price: 0 },
+  { id: 2, name: "清爽牛仔", key: "denim_boy", price: 0 },
+];
 export const LIB = {
-  female: { hair: ["素体", "奶油长发"], clothes: [], shoes: [], eyes: [], accessory: [] },
-  male: { hair: ["素体", "奶油长发"], clothes: [], shoes: [], eyes: [], accessory: [] },
+  female: { hair: HAIR_ITEMS.female.map((x) => x.name), clothes: CLOTHES_ITEMS.female.map((x) => x.name), eyes: EYE_ITEMS.female.map((x) => x.name), accessory: ACCESSORY_ITEMS.map((x) => x.name), set: SET_ITEMS.female.map((x) => x.name) },
+  male: { hair: HAIR_ITEMS.male.map((x) => x.name), clothes: CLOTHES_ITEMS.male.map((x) => x.name), eyes: EYE_ITEMS.male.map((x) => x.name), accessory: ACCESSORY_ITEMS.map((x) => x.name), set: SET_ITEMS.male.map((x) => x.name) },
+  all: { hair: HAIR_ITEMS.all.map((x) => x.name), clothes: CLOTHES_ITEMS.all.map((x) => x.name), eyes: EYE_ITEMS.all.map((x) => x.name), accessory: ACCESSORY_ITEMS.map((x) => x.name), set: SET_ITEMS.all.map((x) => x.name) },
 };
 export const GOODS = [
   { id: "bow", name: "莓果发夹", emoji: "🎀", shop: "wear", price: 50 },
@@ -133,18 +275,25 @@ export const FIELDS = {
 export const COOLDOWN = 30000;
 export const freshLook = (library = "female") => ({
   library,
+  customImage: "",
   parts: Object.fromEntries(
-    Object.keys(PARTS).map((k, i) => [
-      k,
-      {
+    Object.keys(PARTS).map((k, i) => {
+      const part = {
         id: 0,
-        color: ["#655157", "#c78a9f", "#8d6265", "#4d373d", "#efb0be"][i],
+        color: ["#655157", "#c78a9f", "#4d373d", "#efb0be", "#f4f1f0"][i] || "#655157",
         x: 0,
         y: 0,
         scale: 1,
         rotate: 0,
-      },
-    ]),
+      };
+      if (k === "eyes") part.browColor = "#4d373d";
+      if (k === "accessory") {
+        part.mode = "both";
+        part.left = { x: -26, y: 0, scale: 1, rotate: 0 };
+        part.right = { x: 26, y: 0, scale: 1, rotate: 0 };
+      }
+      return [k, part];
+    }),
   ),
 });
 export function nextCottageId(assistants = []) {
@@ -203,7 +352,7 @@ export function fresh() {
     version: 1,
     step: 0,
     done: false,
-    human: { name: "", id: "000000", avatar: "", look: freshLook() },
+    human: { name: "", id: "000000", avatar: "", look: freshLook("all") },
     assistants: [
       {
         id: "01",
@@ -297,6 +446,10 @@ export function fresh() {
     playlist: [],
     coins: 50,
     owned: [],
+    ownedHair: [],
+    ownedEyes: [],
+    ownedClothes: [],
+    ownedAccessories: [],
     houseStyle: "house_1",
     unlockedHouses: ["house_1"],
     housePos: { x: 50, y: 44 },
@@ -322,9 +475,16 @@ export const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 export function safeLook(raw, lib = "female") {
   const library = Object.hasOwn(LIB, raw?.library) ? raw.library : lib;
   const base = freshLook(library);
+  if (
+    typeof raw?.customImage === "string" &&
+    (raw.customImage.startsWith("data:image/") || /^https?:\/\//i.test(raw.customImage)) &&
+    raw.customImage.length < 1500000
+  ) {
+    base.customImage = raw.customImage;
+  }
   for (const [k, b] of Object.entries(base.parts)) {
     const x = obj(raw?.parts?.[k]);
-    base.parts[k] = {
+    const next = {
       id: Math.trunc(clamp(x.id, 0, Math.max(0, LIB[library][k].length - 1))),
       color: isHex(x.color) ? x.color : b.color,
       x: clamp(x.x, -24, 24, 0),
@@ -332,6 +492,27 @@ export function safeLook(raw, lib = "female") {
       scale: clamp(x.scale, 0.55, 1.5, 1),
       rotate: clamp(x.rotate, -45, 45, 0),
     };
+    if (k === "eyes") {
+      next.browColor = isHex(x.browColor) ? x.browColor : "#4d373d";
+    }
+    if (k === "accessory") {
+      next.mode = ["both", "left", "right"].includes(x.mode) ? x.mode : "both";
+      const l = obj(x.left);
+      const r = obj(x.right);
+      next.left = {
+        x: clamp(l.x, -45, 45, -26),
+        y: clamp(l.y, -45, 45, 0),
+        scale: clamp(l.scale, 0.4, 2.0, 1),
+        rotate: clamp(l.rotate, -180, 180, 0),
+      };
+      next.right = {
+        x: clamp(r.x, -45, 45, 26),
+        y: clamp(r.y, -45, 45, 0),
+        scale: clamp(r.scale, 0.4, 2.0, 1),
+        rotate: clamp(r.rotate, -180, 180, 0),
+      };
+    }
+    base.parts[k] = next;
   }
   return base;
 }
@@ -754,6 +935,22 @@ export function importSave(raw) {
   s.owned = GOODS.filter(
     (g) => Array.isArray(raw.owned) && raw.owned.includes(g.id),
   ).map((g) => g.id);
+  const validHairKeys = new Set(HAIR_ITEMS.all.map((h) => h.key).filter(Boolean));
+  s.ownedHair = Array.isArray(raw.ownedHair)
+    ? [...new Set(raw.ownedHair.filter((k) => validHairKeys.has(k)))]
+    : [];
+  const validEyeKeys = new Set(EYE_ITEMS.all.filter((e) => e.price > 0).map((e) => e.key).filter(Boolean));
+  s.ownedEyes = Array.isArray(raw.ownedEyes)
+    ? [...new Set(raw.ownedEyes.filter((k) => validEyeKeys.has(k)))]
+    : [];
+  const validClothKeys = new Set(CLOTHES_ITEMS.all.filter((c) => c.price > 0).map((c) => c.key).filter(Boolean));
+  s.ownedClothes = Array.isArray(raw.ownedClothes)
+    ? [...new Set(raw.ownedClothes.filter((k) => validClothKeys.has(k)))]
+    : [];
+  const validAccKeys = new Set(ACCESSORY_ITEMS.filter((x) => x.price > 0).map((x) => x.key).filter(Boolean));
+  s.ownedAccessories = Array.isArray(raw.ownedAccessories)
+    ? [...new Set(raw.ownedAccessories.filter((k) => validAccKeys.has(k)))]
+    : [];
   const validHouseIds = HOUSE_STYLES.map((h) => h.id);
   s.houseStyle = validHouseIds.includes(raw.houseStyle) ? raw.houseStyle : "house_1";
   s.unlockedHouses = Array.isArray(raw.unlockedHouses)
@@ -826,6 +1023,66 @@ export function buy(s, id, time = Date.now()) {
     owned: [...s.owned, id],
     ledger: [
       { text: `购入${g.name}`, delta: -g.price, time },
+      ...s.ledger,
+    ].slice(0, 40),
+  };
+}
+export function unlockHair(s, key, time = Date.now()) {
+  const item = HAIR_ITEMS.all.find((h) => h.key === key);
+  if (!item || !item.price) return s;
+  const owned = Array.isArray(s.ownedHair) ? s.ownedHair : [];
+  if (owned.includes(key) || s.coins < item.price) return s;
+  return {
+    ...s,
+    coins: s.coins - item.price,
+    ownedHair: [...owned, key],
+    ledger: [
+      { text: `解锁发型 · ${item.name}`, delta: -item.price, time },
+      ...s.ledger,
+    ].slice(0, 40),
+  };
+}
+export function unlockEye(s, key, time = Date.now()) {
+  const item = EYE_ITEMS.all.find((e) => e.key === key);
+  if (!item || !item.price) return s;
+  const owned = Array.isArray(s.ownedEyes) ? s.ownedEyes : [];
+  if (owned.includes(key) || s.coins < item.price) return s;
+  return {
+    ...s,
+    coins: s.coins - item.price,
+    ownedEyes: [...owned, key],
+    ledger: [
+      { text: `解锁表情 · ${item.name}`, delta: -item.price, time },
+      ...s.ledger,
+    ].slice(0, 40),
+  };
+}
+export function unlockClothes(s, key, time = Date.now()) {
+  const item = CLOTHES_ITEMS.all.find((c) => c.key === key);
+  if (!item || !item.price) return s;
+  const owned = Array.isArray(s.ownedClothes) ? s.ownedClothes : [];
+  if (owned.includes(key) || s.coins < item.price) return s;
+  return {
+    ...s,
+    coins: s.coins - item.price,
+    ownedClothes: [...owned, key],
+    ledger: [
+      { text: `解锁衣服 · ${item.name}`, delta: -item.price, time },
+      ...s.ledger,
+    ].slice(0, 40),
+  };
+}
+export function unlockAccessory(s, key, time = Date.now()) {
+  const item = ACCESSORY_ITEMS.find((x) => x.key === key);
+  if (!item || !item.price) return s;
+  const owned = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
+  if (owned.includes(key) || s.coins < item.price) return s;
+  return {
+    ...s,
+    coins: s.coins - item.price,
+    ownedAccessories: [...owned, key],
+    ledger: [
+      { text: `解锁饰品 · ${item.name}`, delta: -item.price, time },
       ...s.ledger,
     ].slice(0, 40),
   };
@@ -1051,7 +1308,7 @@ export function describeLook(look, label = "角色") {
       items.push(`${partName}:${styleName}(${p?.color || "#655157"})`);
     }
   }
-  return `${label}[${lib === "male" ? "男" : "女"}模]: ${items.join("、") || "默认素体"}`;
+  return `${label}[${lib === "male" ? "男" : lib === "all" ? "全" : "女"}模]: ${items.join("、") || "默认素体"}`;
 }
 export async function complete(api, key, messages, opts = {}) {
   const model = (opts.model || api.model || "").trim();

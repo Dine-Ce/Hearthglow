@@ -144,8 +144,14 @@ export function Create({ ctx, onBack, onNext }) {
     <section className="dollScreen createScreen">
       <Studio
         fullScreen
+        onboardingOnly
+        libraryOverride="all"
         look={s.human.look}
         onChange={(look) => patch({ human: { ...s.human, look } })}
+        imageApi={s.imageApi}
+        fallbackApi={s.api}
+        apiKey={ctx.secret}
+        tell={ctx.tell}
         footer={
           <div className="drawerFoot split">
             <button

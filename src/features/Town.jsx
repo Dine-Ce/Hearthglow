@@ -39,7 +39,7 @@ const STREET_H = 1086;
 
 // 新街区 9 家店铺热区（对应 street_map.webp 百分比位置）
 const STREET_SPOTS = [
-  { id: "dollshop", name: "璃光人偶工坊", x: 16.5, y: 18, panel: "wear" },
+  { id: "dollshop", name: "璃光人偶工坊", x: 16.5, y: 18, panel: null },
   { id: "salon", name: "奶油云护发沙龙", x: 50, y: 18, panel: null },
   { id: "petshop", name: "三喵街角宠物屋", x: 83.5, y: 18, panel: null },
   { id: "blindbox", name: "歪扭扭盲盒研究所", x: 16.5, y: 50, panel: null },
@@ -122,20 +122,19 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
     setSquish("");
   }
 
-  function triggerSquish() {
-    if (held || ref.current?.moved) return;
-    setSquish("squish");
+  function triggerPokeBounce() {
+    if (ref.current?.moved) return;
     clearTimeout(squishTimer.current);
-    squishTimer.current = setTimeout(() => {
-      setSquish("squish-release");
-      squishTimer.current = setTimeout(() => setSquish(""), 160);
-    }, 120);
+    setSquish("");
+    requestAnimationFrame(() => {
+      setSquish("poke-bounce");
+      squishTimer.current = setTimeout(() => setSquish(""), 460);
+    });
   }
 
   function start(e) {
     if (disabled || !e.isPrimary) return;
     e.stopPropagation();
-    clearSquish();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     ref.current = {
@@ -145,7 +144,6 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
       pos,
       moved: false,
     };
-    setHeld(true);
   }
   function drag(e) {
     const t = ref.current;
@@ -153,9 +151,12 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
     e.stopPropagation();
     let dx = e.clientX - t.x,
       dy = e.clientY - t.y;
-    if (!t.moved && Math.hypot(dx, dy) < 6) return;
-    t.moved = true;
-    clearSquish();
+    if (!t.moved && Math.hypot(dx, dy) < 8) return;
+    if (!t.moved) {
+      t.moved = true;
+      clearSquish();
+      setHeld(true);
+    }
     move({
       x: clamp(t.pos.x + (dx * 100) / t.rect.width, 8, 92),
       y: clamp(t.pos.y + (dy * 100) / t.rect.height, 12, 92),
@@ -165,10 +166,11 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
     const t = ref.current;
     if (!t) return;
     e.stopPropagation();
+    const wasMoved = t.moved;
     setHeld(false);
     ref.current = null;
-    if (!t.moved && e.type === "pointerup") {
-      triggerSquish();
+    if (!wasMoved && e.type === "pointerup") {
+      triggerPokeBounce();
       click?.();
     }
   }
@@ -977,7 +979,7 @@ export function Town({ ctx }) {
         </div>
       </div>
 
-      {/* Bottom-Right HUD: 我的 / 换装 / 布置 / 小手机 (top to bottom) */}
+      {/* Bottom-Right HUD: 我的 / 商店 / 换装 / 布置 / 小手机 (top to bottom) */}
       <div className="hudBottomRight">
         <button
           type="button"
@@ -987,6 +989,15 @@ export function Town({ ctx }) {
         >
           <I n="heart" size={18} />
           <span>我的</span>
+        </button>
+        <button
+          type="button"
+          className="hudIconBtn labeled"
+          aria-label="商店"
+          onClick={() => setPage("shop")}
+        >
+          <I n="coin" size={18} />
+          <span>商店</span>
         </button>
         <button
           type="button"

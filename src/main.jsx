@@ -26,6 +26,10 @@ import {
   makeId,
   nextCottageId,
   nextBotId,
+  unlockHair,
+  unlockEye,
+  unlockClothes,
+  unlockAccessory,
 } from "./state.js";
 import { PhoneHome, PhoneAppShell } from "./features/Phone.jsx";
 import { MessagesApp } from "./features/Messages.jsx";
@@ -88,7 +92,7 @@ function Dialog({ title, close, children, toast }) {
   );
 }
 function Dress({ ctx }) {
-  const { s, a, patch, setPage, dressReturn, setDressReturn, dressBotId, setDressBotId, setPhoneViewJump } = ctx;
+  const { s, a, patch, setS, tell, setPage, dressReturn, setDressReturn, dressBotId, setDressBotId, setPhoneViewJump } = ctx;
   const [target, T] = useState(() => (dressBotId ? "bot" : "me"));
   const targetBot = s.assistants.find((x) => x.id === dressBotId) || a;
   const look = target === "me" ? s.human.look : targetBot.look;
@@ -141,9 +145,123 @@ function Dress({ ctx }) {
       <Studio
         key={target}
         fullScreen
+        libraryOverride={target === "me" ? "all" : null}
         look={look}
         onChange={change}
+        ownedHair={s.ownedHair || []}
+        ownedEyes={s.ownedEyes || []}
+        ownedClothes={s.ownedClothes || []}
+        ownedAccessories={s.ownedAccessories || []}
+        coins={s.coins}
+        onUnlockHair={(meta) => {
+          if (s.coins < meta.price) {
+            tell?.(`解锁「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+            return;
+          }
+          setS((old) => unlockHair(old, meta.key));
+          tell?.(`已解锁发型 · ${meta.name}（-${meta.price} 金币）`);
+        }}
+        onUnlockEye={(meta) => {
+          if (s.coins < meta.price) {
+            tell?.(`解锁「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+            return;
+          }
+          setS((old) => unlockEye(old, meta.key));
+          tell?.(`已解锁表情 · ${meta.name}（-${meta.price} 金币）`);
+        }}
+        onUnlockClothes={(meta) => {
+          if (s.coins < meta.price) {
+            tell?.(`解锁「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+            return;
+          }
+          setS((old) => unlockClothes(old, meta.key));
+          tell?.(`已解锁衣服 · ${meta.name}（-${meta.price} 金币）`);
+        }}
+        onUnlockAccessory={(meta) => {
+          if (s.coins < meta.price) {
+            tell?.(`解锁「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+            return;
+          }
+          setS((old) => unlockAccessory(old, meta.key));
+          tell?.(`已解锁饰品 · ${meta.name}（-${meta.price} 金币）`);
+        }}
         extra={target === "bot" ? <AiDress ctx={ctx} /> : null}
+        imageApi={s.imageApi}
+        fallbackApi={s.api}
+        apiKey={ctx.secret}
+        tell={tell}
+      />
+    </main>
+  );
+}
+
+function ShopPage({ ctx }) {
+  const { s, a, patch, setS, tell, setPage } = ctx;
+  const [previewLook, setPreviewLook] = useState(() => s.human.look);
+  const onUnlockHair = (meta) => {
+    if (s.coins < meta.price) {
+      tell?.(`购买「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+      return;
+    }
+    setS((old) => unlockHair(old, meta.key));
+    tell?.(`已购买发型 · ${meta.name}（-${meta.price} 金币）`);
+  };
+  const onUnlockEye = (meta) => {
+    if (s.coins < meta.price) {
+      tell?.(`购买「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+      return;
+    }
+    setS((old) => unlockEye(old, meta.key));
+    tell?.(`已购买表情 · ${meta.name}（-${meta.price} 金币）`);
+  };
+  const onUnlockClothes = (meta) => {
+    if (s.coins < meta.price) {
+      tell?.(`购买「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+      return;
+    }
+    setS((old) => unlockClothes(old, meta.key));
+    tell?.(`已购买衣服 · ${meta.name}（-${meta.price} 金币）`);
+  };
+  const onUnlockAccessory = (meta) => {
+    if (s.coins < meta.price) {
+      tell?.(`购买「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
+      return;
+    }
+    setS((old) => unlockAccessory(old, meta.key));
+    tell?.(`已购买饰品 · ${meta.name}（-${meta.price} 金币）`);
+  };
+  return (
+    <main className="onboarding fullStage dressFull">
+      <div className="dressFullTop">
+        <button
+          type="button"
+          className="hudIconBtn"
+          aria-label="返回小镇"
+          onClick={() => setPage("town")}
+        >
+          <I n="back" size={20} />
+        </button>
+        <b style={{ fontSize: 15, color: "#5b4b75" }}>小镇商店</b>
+        <span className="hudCoinPill" style={{ pointerEvents: "none" }}>
+          <I n="coin" size={15} />
+          <span>{s.coins}</span>
+        </span>
+      </div>
+      <Studio
+        fullScreen
+        shopMode
+        libraryOverride="all"
+        look={previewLook}
+        onChange={setPreviewLook}
+        ownedHair={s.ownedHair || []}
+        ownedEyes={s.ownedEyes || []}
+        ownedClothes={s.ownedClothes || []}
+        ownedAccessories={s.ownedAccessories || []}
+        coins={s.coins}
+        onUnlockHair={onUnlockHair}
+        onUnlockEye={onUnlockEye}
+        onUnlockClothes={onUnlockClothes}
+        onUnlockAccessory={onUnlockAccessory}
       />
     </main>
   );
@@ -1047,6 +1165,8 @@ function App() {
         <Chat ctx={ctx} />
       ) : page === "dress" ? (
         <Dress ctx={ctx} />
+      ) : page === "shop" ? (
+        <ShopPage ctx={ctx} />
       ) : (
         <Town ctx={ctx} />
       )}{" "}
