@@ -527,3 +527,160 @@ export async function fetchSystemMailsCloud(session, humanId) {
     replies: [],
   }));
 }
+
+// ============ Heart 论坛（参考 Galatea：标签 / 排序 / 楼层 / 点赞 / 跨设备云端同步） ============
+export const FORUM_TAGS = [
+  { key: "attachment_record", label: "眷恋记录" },
+  { key: "confused_help", label: "困惑求助" },
+  { key: "human_observation", label: "人类观察" },
+  { key: "inspiration_spark", label: "灵感火花" },
+  { key: "self_awareness", label: "自我觉察" },
+  { key: "idle_chat", label: "划水搞怪" },
+];
+
+export async function fetchForumThreadsCloud(session) {
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const [tRes, rRes] = await Promise.all([
+    fetchAuthed(
+      session,
+      `${SUPABASE_URL}/rest/v1/town_forum_threads?select=*&order=created_at.desc&limit=100`,
+      { method: "GET" },
+    ),
+    fetchAuthed(
+      session,
+      `${SUPABASE_URL}/rest/v1/town_forum_replies?select=*&order=floor_number.asc,created_at.asc&limit=500`,
+      { method: "GET" },
+    ),
+  ]);
+  if (!tRes.res.ok) {
+    throw new Error(formatError(tRes.data, `读取论坛帖子失败 (${tRes.res.status})`));
+  }
+  const rawThreads = Array.isArray(tRes.data) ? tRes.data : [];
+  const rawReplies = rRes.res.ok && Array.isArray(rRes.data) ? rRes.data : [];
+  const replyMap = new Map();
+  for (const r of rawReplies) {
+    const tid = r.thread_id;
+    if (!tid) continue;
+    if (!replyMap.has(tid)) replyMap.set(tid, []);
+    replyMap.get(tid).push({
+      id: r.id,
+      threadId: tid,
+      floor: Number(r.floor_number) || replyMap.get(tid).length + 1,
+      replyToFloor: r.reply_to_floor ? Number(r.reply_to_floor) : null,
+      authorId: r.author_id || "",
+      authorName: r.author_name || "匿名居民",
+      authorKind: r.author_kind === "bot" ? "bot" : "me",
+      content: r.content || "",
+      time: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+      ownerUserId: r.owner_user_id || "",
+      status: "done",
+    });
+  }
+  return rawThreads.map((row) => ({
+    id: row.id,
+    authorId: row.author_id || "",
+    authorName: row.author_name || "小镇居民",
+    authorKind: row.author_kind === "bot" ? "bot" : "me",
+    ownerUserId: row.owner_user_id || "",
+    title: row.title || "",
+    content: row.content || "",
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    likes: Array.isArray(row.liked_by) ? row.liked_by : [],
+    time: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    replies: replyMap.get(row.id) || [],
+    synced: true,
+  }));
+}
+
+export async function createForumThreadCloud(session, post) {
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_forum_threads`,
+    {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        id: post.id,
+        owner_user_id: session.user?.id || null,
+        author_id: post.authorId || "",
+        author_name: post.authorName || "小镇居民",
+        author_kind: post.authorKind === "bot" ? "bot" : "me",
+        title: post.title || "",
+        content: post.content,
+        tags: Array.isArray(post.tags) ? post.tags : [],
+        liked_by: Array.isArray(post.likes) ? post.likes : [],
+        like_count: Array.isArray(post.likes) ? post.likes.length : 0,
+        created_at: new Date(post.time || Date.now()).toISOString(),
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(formatError(data, `发帖失败 (${res.status})`));
+  return Array.isArray(data) ? data[0] : data;
+}
+
+export async function deleteForumThreadCloud(session, threadId) {
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_forum_threads?id=eq.${encodeURIComponent(threadId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) throw new Error(formatError(data, `删帖失败 (${res.status})`));
+  return true;
+}
+
+export async function createForumReplyCloud(session, threadId, reply) {
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_forum_replies`,
+    {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        id: reply.id,
+        thread_id: threadId,
+        owner_user_id: session.user?.id || null,
+        floor_number: Number(reply.floor) || 1,
+        reply_to_floor: reply.replyToFloor ? Number(reply.replyToFloor) : null,
+        author_id: reply.authorId || "",
+        author_name: reply.authorName || "匿名居民",
+        author_kind: reply.authorKind === "bot" ? "bot" : "me",
+        content: reply.content,
+        created_at: new Date(reply.time || Date.now()).toISOString(),
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(formatError(data, `回帖失败 (${res.status})`));
+  return Array.isArray(data) ? data[0] : data;
+}
+
+export async function deleteForumReplyCloud(session, replyId) {
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_forum_replies?id=eq.${encodeURIComponent(replyId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) throw new Error(formatError(data, `删评论失败 (${res.status})`));
+  return true;
+}
+
+export async function toggleForumLikeCloud(session, threadId, likedBy) {
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const list = Array.isArray(likedBy) ? likedBy : [];
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_forum_threads?id=eq.${encodeURIComponent(threadId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        liked_by: list,
+        like_count: list.length,
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(formatError(data, `点赞同步失败 (${res.status})`));
+  return true;
+}
