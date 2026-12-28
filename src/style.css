@@ -1098,9 +1098,10 @@ body:has(dialog[open]) .app > .toast {
   isolation: isolate;
   overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   width: 100%;
   max-width: 498px;
-  min-height: 100dvh;
+  height: 100dvh;
   margin-inline: auto;
   padding: max(18px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
   display: flex;
@@ -1238,17 +1239,18 @@ body:has(dialog[open]) .app > .toast {
 }
 .hgPhoneTopBar {
   position: sticky;
-  top: 0;
-  z-index: 25;
+  top: calc(-1 * max(18px, env(safe-area-inset-top)));
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 0 8px;
-  margin: -4px 0 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.36) 75%, transparent 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: max(12px, env(safe-area-inset-top)) 18px 10px;
+  margin: calc(-1 * max(18px, env(safe-area-inset-top))) -18px 0;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
 }
 .hgThemeDots {
   display: flex;

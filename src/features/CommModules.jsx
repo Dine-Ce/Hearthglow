@@ -6,6 +6,8 @@ import {
   submitWishCloud,
   fetchWishesCloud,
   replyWishCloud,
+  updateWishStatusCloud,
+  deleteWishCloud,
   fetchSystemMailsCloud,
 } from "../supabase.js";
 
@@ -480,9 +482,49 @@ export function WishModule({ ctx }) {
   const [replyDraft, setReplyDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [syncError, setSyncError] = useState("");
+  const [showResolved, setShowResolved] = useState(false);
 
   const wishes = s.wishes || [];
   const activeWish = wishes.find((w) => w.id === activeWishId) || null;
+  const pendingWishes = wishes.filter((w) => w.status !== "resolved");
+  const resolvedWishes = wishes.filter((w) => w.status === "resolved");
+
+  async function handleToggleResolved(wish) {
+    const nextStatus = wish.status === "resolved" ? "pending" : "resolved";
+    setBusy(true);
+    setSyncError("");
+    try {
+      await updateWishStatusCloud(session, wish.id, nextStatus);
+    } catch (err) {
+      setSyncError(err?.message || "更新状态失败");
+    }
+    patch({
+      wishes: wishes.map((w) => (w.id === wish.id ? { ...w, status: nextStatus } : w)),
+    });
+    if (nextStatus === "resolved" && activeWishId === wish.id) {
+      setActiveWishId(null);
+      setReplyDraft("");
+    }
+    setBusy(false);
+    tell?.(nextStatus === "resolved" ? "已标记为已解决并折叠" : "已恢复到待处理");
+  }
+
+  async function handleDeleteWish(wishId) {
+    setBusy(true);
+    setSyncError("");
+    try {
+      await deleteWishCloud(session, wishId);
+    } catch (err) {
+      setSyncError(err?.message || "删除许愿失败");
+    }
+    patch({ wishes: wishes.filter((w) => w.id !== wishId) });
+    if (activeWishId === wishId) {
+      setActiveWishId(null);
+      setReplyDraft("");
+    }
+    setBusy(false);
+    tell?.("已删除该条许愿");
+  }
 
   async function syncWishes() {
     if (!session?.access_token) {
@@ -608,9 +650,24 @@ export function WishModule({ ctx }) {
               >
                 ← 返回卡片列表
               </button>
-              <span className={"hgWishBadge " + activeWish.status}>
-                {activeWish.status === "replied" ? "已回复" : "待回复"}
-              </span>
+              <div className="hgModMiniBtns">
+                <button
+                  type="button"
+                  className={"hgMiniDelBtn" + (activeWish.status === "resolved" ? " fav" : "")}
+                  disabled={busy}
+                  onClick={() => handleToggleResolved(activeWish)}
+                >
+                  {activeWish.status === "resolved" ? "恢复待处理" : "已解决"}
+                </button>
+                <button
+                  type="button"
+                  className="hgMiniDelBtn"
+                  disabled={busy}
+                  onClick={() => handleDeleteWish(activeWish.id)}
+                >
+                  删除
+                </button>
+              </div>
             </div>
             <h3 className="hgModTitle">
               [{activeWish.category}] {activeWish.title || "小镇许愿"}
@@ -650,30 +707,102 @@ export function WishModule({ ctx }) {
         ) : !wishes.length ? (
           <div className="hgShellNote">管理员收件箱暂时还是空的，有居民提交许愿后会以小卡片出现在这里</div>
         ) : (
-          <div className="hgWishGrid">
-            {wishes.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                className="hgWishCard"
-                onClick={() => {
-                  setActiveWishId(w.id);
-                  setReplyDraft(w.reply?.content || "");
-                }}
-              >
+          <>
+            {pendingWishes.length > 0 ? (
+              <div className="hgWishGrid">
+                {pendingWishes.map((w) => (
+                  <div key={w.id} className="hgWishCard">
+                    <button
+                      type="button"
+                      style={{ all: "unset", display: "flex", flexDirection: "column", gap: 6, width: "100%", cursor: "pointer", textAlign: "left" }}
+                      onClick={() => {
+                        setActiveWishId(w.id);
+                        setReplyDraft(w.reply?.content || "");
+                      }}
+                    >
+                      <div className="hgModHead">
+                        <span className="hgWishTag">{w.category}</span>
+                        <span className={"hgWishBadge " + w.status}>
+                          {w.status === "replied" ? "已回" : "新"}
+                        </span>
+                      </div>
+                      <strong className="hgWishTitle">{w.title || "小镇许愿"}</strong>
+                      <p className="hgWishPreview">{w.content}</p>
+                      <small className="hgWishMeta">
+                        {w.authorName} · {formatDateTime(w.time)}
+                      </small>
+                    </button>
+                    <div className="hgModMiniBtns" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="hgMiniDelBtn"
+                        disabled={busy}
+                        onClick={() => handleToggleResolved(w)}
+                      >
+                        已解决
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="hgShellNote">当前没有待处理许愿啦</div>
+            )}
+
+            {resolvedWishes.length > 0 && (
+              <div className="hgModCard">
                 <div className="hgModHead">
-                  <span className="hgWishTag">{w.category}</span>
-                  <span className={"hgWishBadge " + w.status}>
-                    {w.status === "replied" ? "已回" : "新"}</span>
+                  <button
+                    type="button"
+                    className="hgMiniDelBtn"
+                    onClick={() => setShowResolved((v) => !v)}
+                  >
+                    {showResolved ? "收起" : "展开"} 已解决 ({resolvedWishes.length})
+                  </button>
                 </div>
-                <strong className="hgWishTitle">{w.title || "小镇许愿"}</strong>
-                <p className="hgWishPreview">{w.content}</p>
-                <small className="hgWishMeta">
-                  {w.authorName} · {formatDateTime(w.time)}
-                </small>
-              </button>
-            ))}
-          </div>
+                {showResolved && (
+                  <div className="hgReplyList" style={{ marginTop: 6 }}>
+                    {resolvedWishes.map((w) => (
+                      <div key={w.id} className="hgReplyItem">
+                        <div className="hgModHead">
+                          <b
+                            style={{ cursor: "pointer" }}
+                            onClick={() => {
+                              setActiveWishId(w.id);
+                              setReplyDraft(w.reply?.content || "");
+                            }}
+                          >
+                            [{w.category}] {w.title || "小镇许愿"}
+                          </b>
+                          <div className="hgModMiniBtns">
+                            <button
+                              type="button"
+                              className="hgMiniDelBtn"
+                              disabled={busy}
+                              onClick={() => handleToggleResolved(w)}
+                            >
+                              恢复
+                            </button>
+                            <button
+                              type="button"
+                              className="hgMiniDelBtn"
+                              disabled={busy}
+                              onClick={() => handleDeleteWish(w.id)}
+                            >
+                              删除
+                            </button>
+                          </div>
+                        </div>
+                        <small style={{ opacity: 0.72 }}>
+                          {w.authorName} · {w.content.slice(0, 60)}
+                        </small>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     );

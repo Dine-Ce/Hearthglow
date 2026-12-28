@@ -117,7 +117,13 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
   const [squish, setSquish] = useState("");
   const squishTimer = useRef();
 
+  function clearSquish() {
+    clearTimeout(squishTimer.current);
+    setSquish("");
+  }
+
   function triggerSquish() {
+    if (held || ref.current?.moved) return;
     setSquish("squish");
     clearTimeout(squishTimer.current);
     squishTimer.current = setTimeout(() => {
@@ -129,6 +135,7 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
   function start(e) {
     if (disabled || !e.isPrimary) return;
     e.stopPropagation();
+    clearSquish();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     ref.current = {
@@ -148,6 +155,7 @@ function Drag({ pos, move, click, children, label, kind = "", style, disabled = 
       dy = e.clientY - t.y;
     if (!t.moved && Math.hypot(dx, dy) < 6) return;
     t.moved = true;
+    clearSquish();
     move({
       x: clamp(t.pos.x + (dx * 100) / t.rect.width, 8, 92),
       y: clamp(t.pos.y + (dy * 100) / t.rect.height, 12, 92),

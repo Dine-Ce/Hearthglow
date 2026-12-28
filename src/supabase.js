@@ -457,7 +457,7 @@ export async function fetchWishesCloud(session, humanId) {
     title: row.title || "",
     content: row.content || "",
     time: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
-    status: row.status === "replied" ? "replied" : "pending",
+    status: row.status === "resolved" ? "resolved" : row.status === "replied" ? "replied" : "pending",
     reply: row.reply_content
       ? {
           content: row.reply_content,
@@ -500,6 +500,53 @@ export async function replyWishCloud(session, wish, replyText) {
   } catch {
     // ignore if system_mails table not yet created
   }
+  return true;
+}
+
+export async function adminUpdateHumanIdCloud(session, userId, newHumanId) {
+  if (!session?.access_token) throw new Error("请先登录管理员账号");
+  const cleanId = String(newHumanId || "").trim();
+  if (!/^\d{6}$/.test(cleanId)) throw new Error("玩家 ID 必须是 6 位数字");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_profiles?user_id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        human_id: cleanId,
+        updated_at: new Date().toISOString(),
+      }),
+    },
+  );
+  if (!res.ok) throw new Error(formatError(data, `修改玩家 ID 失败 (${res.status})`));
+  return Array.isArray(data) ? data[0] : data;
+}
+
+// 许愿板：更新许愿状态（如标记已解决 / 恢复）
+export async function updateWishStatusCloud(session, wishId, status) {
+  if (!session?.access_token) throw new Error("请先登录管理员账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_wishes?id=eq.${encodeURIComponent(wishId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    },
+  );
+  if (!res.ok) throw new Error(formatError(data, `更新许愿状态失败 (${res.status})`));
+  return true;
+}
+
+// 许愿板：删除许愿
+export async function deleteWishCloud(session, wishId) {
+  if (!session?.access_token) throw new Error("请先登录管理员账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_wishes?id=eq.${encodeURIComponent(wishId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) throw new Error(formatError(data, `删除许愿失败 (${res.status})`));
   return true;
 }
 

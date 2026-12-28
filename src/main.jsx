@@ -389,6 +389,18 @@ function Chat({ ctx }) {
       setPhoneViewJump?.(null);
     }
   }, [phoneViewJump]);
+  useEffect(() => {
+    window.__hgChatBack = () => {
+      if (phoneView !== "home") {
+        setPhoneView("home");
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__hgChatBack;
+    };
+  }, [phoneView]);
   useEffect(
     () => end.current?.scrollIntoView({ block: "nearest" }),
     [a.messages, waiting],
@@ -688,6 +700,43 @@ function App() {
     }
     return () => window.removeEventListener("hearthglow:session", onSession);
   }, []);
+  useEffect(() => {
+    window.__hgHandleBack = () => {
+      if (panel) {
+        setPanel(null);
+        setPreview(null);
+        return true;
+      }
+      if (page === "chat") {
+        if (window.__hgChatBack && window.__hgChatBack()) return true;
+        setPage("town");
+        return true;
+      }
+      if (page === "dress") {
+        const ret = dressReturn;
+        setDressReturn("town");
+        setDressBotId(null);
+        if (ret === "cards") {
+          setPhoneViewJump("cards");
+          setPage("chat");
+        } else if (ret === "phoneHome") {
+          setPhoneViewJump("home");
+          setPage("chat");
+        } else {
+          setPage("town");
+        }
+        return true;
+      }
+      if (area !== "outside") {
+        setArea("outside");
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__hgHandleBack;
+    };
+  }, [panel, page, area, dressReturn]);
   useEffect(() => {
     try {
       localStorage.setItem(KEY, exportSave(s));

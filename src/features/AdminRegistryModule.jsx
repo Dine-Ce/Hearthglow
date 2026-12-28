@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchAllTownProfiles, syncTownProfile } from "../supabase.js";
+import {
+  fetchAllTownProfiles,
+  syncTownProfile,
+  adminUpdateHumanIdCloud,
+} from "../supabase.js";
 
 function formatTime(iso) {
   if (!iso) return "";
@@ -15,6 +19,10 @@ export function AdminRegistryModule({ ctx }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [lastSync, setLastSync] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [editingUserId, setEditingUserId] = useState(null);
+  const [editIdValue, setEditIdValue] = useState("");
+  const [savingId, setSavingId] = useState(false);
 
   async function load() {
     if (!session?.access_token) {
@@ -66,6 +74,41 @@ export function AdminRegistryModule({ ctx }) {
         .includes(q),
     );
   }, [rows, query]);
+
+  const isSearching = Boolean(query.trim());
+  const visibleRows = useMemo(() => {
+    if (isSearching || expanded) return filtered;
+    return filtered.slice(0, 10);
+  }, [filtered, isSearching, expanded]);
+  const hiddenCount = Math.max(0, filtered.length - 10);
+
+  async function saveEditedId(row) {
+    const nextId = editIdValue.trim();
+    if (!/^\d{6}$/.test(nextId)) {
+      tell?.("请输入 6 位数字 ID");
+      return;
+    }
+    const conflict = rows.find((x) => x.humanId === nextId && x.userId !== row.userId);
+    if (conflict) {
+      tell?.(`ID ${nextId} 已被其他居民占用，请换一个`);
+      return;
+    }
+    setSavingId(true);
+    try {
+      await adminUpdateHumanIdCloud(session, row.userId, nextId);
+      setRows((prev) =>
+        prev.map((x) => (x.userId === row.userId ? { ...x, humanId: nextId } : x)),
+      );
+      setEditingUserId(null);
+      setEditIdValue("");
+      tell?.(`已将 ID 修改为 ${nextId}`);
+    } catch (err) {
+      tell?.(err?.message || "修改 ID 失败");
+    } finally {
+      setSavingId(false);
+    }
+  }
+
 
   async function copyText(val, label) {
     try {
@@ -125,14 +168,25 @@ export function AdminRegistryModule({ ctx }) {
         </div>
       )}
 
+      {duplicateIds.size > 0 && (
+        <div
+          className="hgModCard"
+          style={{ borderColor: "#e58282", background: "rgba(255, 235, 235, 0.78)", color: "#b33636" }}
+        >
+          <b>发现重复玩家 ID（{[...duplicateIds].join("、")}）</b>
+          <small>请点对应居民卡片右上角的「改 ID」手动错开编号。</small>
+        </div>
+      )}
+
       {!error && !loading && !filtered.length && (
         <div className="hgShellNote">
           {query.trim() ? "没有匹配的居民记录" : "后台暂时还没有登记记录"}
         </div>
       )}
 
-      {filtered.map((r) => {
+      {visibleRows.map((r) => {
         const isDup = duplicateIds.has(r.humanId);
+        const isEditing = editingUserId === r.userId;
         return (
           <article
             key={`${r.userId || r.humanId}_${r.email}`}
@@ -156,14 +210,53 @@ export function AdminRegistryModule({ ctx }) {
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                className="hgMiniDelBtn"
-                onClick={() => copyText(r.humanId, " ID")}
-              >
-                复制 ID
-              </button>
+              <div className="hgModMiniBtns">
+                {r.userId && (
+                  <button
+                    type="button"
+                    className="hgMiniDelBtn"
+                    onClick={() => {
+                      if (isEditing) {
+                        setEditingUserId(null);
+                        setEditIdValue("");
+                      } else {
+                        setEditingUserId(r.userId);
+                        setEditIdValue(r.humanId);
+                      }
+                    }}
+                  >
+                    {isEditing ? "取消" : "改 ID"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="hgMiniDelBtn"
+                  onClick={() => copyText(r.humanId, " ID")}
+                >
+                  复制 ID
+                </button>
+              </div>
             </div>
+            {isEditing && (
+              <div className="hgModRow">
+                <input
+                  className="hgSettingInput"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="输入 6 位新 ID"
+                  value={editIdValue}
+                  onChange={(e) => setEditIdValue(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+                <button
+                  type="button"
+                  className="hgGlassBtn on"
+                  disabled={savingId || editIdValue.length !== 6}
+                  onClick={() => saveEditedId(r)}
+                >
+                  {savingId ? "保存中…" : "保存"}
+                </button>
+              </div>
+            )}
             <small style={{ opacity: 0.85 }}>
               昵称：{r.displayName || "未填"} · 邮箱：{r.email || "未同步"}
             </small>
@@ -175,6 +268,16 @@ export function AdminRegistryModule({ ctx }) {
           </article>
         );
       })}
+
+      {!isSearching && hiddenCount > 0 && (
+        <button
+          type="button"
+          className="hgGlassBtn full"
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? "收起后面居民" : `展开其余 ${hiddenCount} 位居民`}
+        </button>
+      )}
     </div>
   );
 }

@@ -93,6 +93,18 @@ export function Identity({ ctx, onNext, flying = false }) {
               <div className="idNumRow">
                 <span className="idNumTag">ID</span>
                 <span className="idNumVal">{displayId}</span>
+                <button
+                  type="button"
+                  className="hgMiniDelBtn"
+                  style={{ marginLeft: "auto" }}
+                  onClick={() => {
+                    const nextId = String(Math.floor(100000 + Math.random() * 900000));
+                    patch({ human: { ...human, id: nextId } });
+                    tell?.(`已随机生成 ID：${nextId}`);
+                  }}
+                >
+                  随机ID
+                </button>
               </div>
               <div className="idMiniDecor" aria-hidden="true">
                 <span>♡</span>
