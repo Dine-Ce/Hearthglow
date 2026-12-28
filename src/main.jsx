@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { I, Logo } from "./art/Art.jsx";
 import { Studio, Avatar } from "./Avatar.jsx";
-import { Town, Shop, Ledger, Visit } from "./features/Town.jsx";
+import { Town, Shop, DockShopPage, Ledger, Visit } from "./features/Town.jsx";
 import {
   Onboard,
   Api,
@@ -1147,6 +1147,8 @@ function App() {
         <Dress ctx={ctx} />
       ) : page === "shop" ? (
         <ShopPage ctx={ctx} />
+      ) : page === "dock" ? (
+        <DockShopPage ctx={ctx} />
       ) : (
         <Town ctx={ctx} />
       )}{" "}

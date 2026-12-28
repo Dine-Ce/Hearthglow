@@ -450,10 +450,6 @@ export function Avatar({ look, className = "", src = "" }) {
   }
   const hairId = look?.parts?.hair?.id || 0;
   const hair = HAIR_IMG_BY_LIB[lib][hairId] || null;
-  const mask = HAIR_MASK_BY_LIB[lib][hairId] || null;
-  const hairColor = look?.parts?.hair?.color;
-  const applyHairDye = !src && hair && mask && shouldDyeHair(hairColor);
-  const maskUrl = mask ? `url("${mask}")` : "none";
 
   const eyes = look?.parts?.eyes || {};
   const eyeAsset = !src ? getEyeAsset(lib, eyes.id || 0) : null;
@@ -469,26 +465,6 @@ export function Avatar({ look, className = "", src = "" }) {
   return (
     <span className={"avatar " + className} aria-hidden="true">
       <img src={src || hair || baseImg} alt="" draggable="false" />
-      {applyHairDye && (
-        <>
-          <span
-            className="hairDyeLayer hairDyeMultiply"
-            style={{
-              backgroundColor: hairColor,
-              WebkitMaskImage: maskUrl,
-              maskImage: maskUrl,
-            }}
-          />
-          <span
-            className="hairDyeLayer hairDyeSoft"
-            style={{
-              backgroundColor: hairColor,
-              WebkitMaskImage: maskUrl,
-              maskImage: maskUrl,
-            }}
-          />
-        </>
-      )}
       {eyeAsset && (
         <span
           className="eyeLayer"
@@ -924,31 +900,6 @@ export function Studio({
               </button>
             ))}
           </div>
-          {part === "hair" && current.id > 0 && !shopMode && (
-            <div className="tuneFoldWrap">
-              <button
-                type="button"
-                className={"customDollBtn" + (showTunePanel ? " on" : "")}
-                onClick={() => setShowTunePanel((v) => !v)}
-              >
-                {showTunePanel ? "收起发色染色 ▲" : "展开头发染色 ▼"}
-              </button>
-              {showTunePanel && (
-                <ColorPickerPanel
-                  value={current.color || "#f4f1f0"}
-                  swatches={HAIR_SWATCHES}
-                  defaultHex="#f4f1f0"
-                  label="发色"
-                  onChange={(color) =>
-                    onChange({
-                      ...displayLook,
-                      parts: { ...look.parts, hair: { ...current, color } },
-                    })
-                  }
-                />
-              )}
-            </div>
-          )}
           {part === "eyes" && current.id > 0 && !shopMode && (
             <div className="tuneFoldWrap">
               <button

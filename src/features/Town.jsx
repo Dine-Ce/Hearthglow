@@ -14,6 +14,31 @@ import {
 } from "../state.js";
 import grassBgImg from "../assets/decor/yard_grass_bg.webp";
 import streetMapImg from "../assets/decor/street_map.webp";
+import roomBgImg from "../assets/decor/room_bg.webp";
+import diaryBookImg from "../assets/furniture/diary_book.webp";
+import fSofaCream from "../assets/furniture/f_sofa_cream.webp";
+import fChairSage from "../assets/furniture/f_chair_sage.webp";
+import fDiningSet from "../assets/furniture/f_dining_set.webp";
+import fRugRect from "../assets/furniture/f_rug_rect.webp";
+import fBedPlaid from "../assets/furniture/f_bed_plaid.webp";
+import fRoundBedFlower from "../assets/furniture/f_round_bed_flower.webp";
+import fBookshelf from "../assets/furniture/f_bookshelf.webp";
+import fSofaCurved from "../assets/furniture/f_sofa_curved.webp";
+import fPillowPlaid from "../assets/furniture/f_pillow_plaid.webp";
+import fCushionFlower from "../assets/furniture/f_cushion_flower.webp";
+import fPlushBunny from "../assets/furniture/f_plush_bunny.webp";
+import fPlushBear from "../assets/furniture/f_plush_bear.webp";
+import fTvStand from "../assets/furniture/f_tv_stand.webp";
+import fLaptop from "../assets/furniture/f_laptop.webp";
+import fDeskSet from "../assets/furniture/f_desk_set.webp";
+import fWardrobe from "../assets/furniture/f_wardrobe.webp";
+import fCoffeeTable from "../assets/furniture/f_coffee_table.webp";
+import fTableLamp from "../assets/furniture/f_table_lamp.webp";
+import fChairCream from "../assets/furniture/f_chair_cream.webp";
+import fWoodTable from "../assets/furniture/f_wood_table.webp";
+import fRugOval from "../assets/furniture/f_rug_oval.webp";
+import fRoundBedThrow from "../assets/furniture/f_round_bed_throw.webp";
+import fRoundSofaBig from "../assets/furniture/f_round_sofa_big.webp";
 import house1Cut from "../assets/houses/house_1_cut.webp";
 import house2Cut from "../assets/houses/house_2_cut.webp";
 import house3Cut from "../assets/houses/house_3_cut.webp";
@@ -32,10 +57,39 @@ const HOUSE_PREVIEWS = {
   house_3: house3Preview,
 };
 
+const FURNITURE_IMGS = {
+  diary: diaryBookImg,
+  f_sofa_cream: fSofaCream,
+  f_chair_sage: fChairSage,
+  f_dining_set: fDiningSet,
+  f_rug_rect: fRugRect,
+  f_bed_plaid: fBedPlaid,
+  f_round_bed_flower: fRoundBedFlower,
+  f_bookshelf: fBookshelf,
+  f_sofa_curved: fSofaCurved,
+  f_pillow_plaid: fPillowPlaid,
+  f_cushion_flower: fCushionFlower,
+  f_plush_bunny: fPlushBunny,
+  f_plush_bear: fPlushBear,
+  f_tv_stand: fTvStand,
+  f_laptop: fLaptop,
+  f_desk_set: fDeskSet,
+  f_wardrobe: fWardrobe,
+  f_coffee_table: fCoffeeTable,
+  f_table_lamp: fTableLamp,
+  f_chair_cream: fChairCream,
+  f_wood_table: fWoodTable,
+  f_rug_oval: fRugOval,
+  f_round_bed_throw: fRoundBedThrow,
+  f_round_sofa_big: fRoundSofaBig,
+};
+
 const YARD_W = 1080;
 const YARD_H = 1280;
 const STREET_W = 1448;
 const STREET_H = 1086;
+const ROOM_W = 1568;
+const ROOM_H = 868;
 
 // 新街区 9 家店铺热区（对应 street_map.webp 百分比位置）
 const STREET_SPOTS = [
@@ -44,16 +98,38 @@ const STREET_SPOTS = [
   { id: "petshop", name: "三喵街角宠物屋", x: 83.5, y: 18, panel: null },
   { id: "blindbox", name: "歪扭扭盲盒研究所", x: 16.5, y: 50, panel: null },
   { id: "arcade", name: "白日梦街机厅", x: 50, y: 50, panel: null },
-  { id: "bakery", name: "淡糖烘焙杂货铺", x: 83.5, y: 50, panel: "home" },
+  { id: "bakery", name: "淡糖烘焙杂货铺", x: 83.5, y: 50, panel: null },
   { id: "lounge", name: "暖炉软椅休息站", x: 16.5, y: 82, panel: null },
   { id: "tarot", name: "旧书塔罗占星屋", x: 50, y: 82, panel: null },
-  { id: "dock", name: "星河码头", x: 83.5, y: 82, panel: null },
+  { id: "dock", name: "星河码头", x: 83.5, y: 82, page: "dock" },
 ];
 
-// 小日记本固定放在屋内，由小机自行决定，不开放给人类手动布置
-const BOT_DIARY_POS = { x: 24, y: 69 };
+// 每次进房间随机生成日记本位置（客厅或卧室可走区域内）
+function randomDiaryPos() {
+  const zones = [
+    { x0: 24, x1: 52, y0: 32, y1: 68 },
+    { x0: 60, x1: 82, y0: 28, y1: 45 },
+    { x0: 46, x1: 84, y0: 58, y1: 72 },
+  ];
+  const z = zones[Math.floor(Math.random() * zones.length)];
+  return {
+    x: Math.round(z.x0 + Math.random() * (z.x1 - z.x0)),
+    y: Math.round(z.y0 + Math.random() * (z.y1 - z.y0)),
+  };
+}
 
-function Item({ id }) {
+export function Item({ id }) {
+  if (FURNITURE_IMGS[id]) {
+    return (
+      <img
+        className={"itemImg" + (id === "diary" ? " diaryImg" : "")}
+        src={FURNITURE_IMGS[id]}
+        alt=""
+        draggable="false"
+        aria-hidden="true"
+      />
+    );
+  }
   return (
     <svg
       className="itemIcon"
@@ -267,18 +343,19 @@ export function Town({ ctx }) {
   const didPanRef = useRef(false);
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
   const [isPanning, setIsPanning] = useState(false);
+  const [diaryPos, setDiaryPos] = useState(() => randomDiaryPos());
 
   const street = area === "street" || area === "visitStreet";
   const visiting = area === "visit" || area === "visitStreet";
   const ownOutside = area === "outside";
   const inside = area === "inside";
   const yardMode = area === "outside" || area === "visit";
-  const pannable = yardMode || street;
+  const pannable = yardMode || street || inside;
   const showNames = s.showNames !== false;
 
-  const worldW = street ? STREET_W : YARD_W;
-  const worldH = street ? STREET_H : YARD_H;
-  const minScale = street ? 0.42 : 0.52;
+  const worldW = street ? STREET_W : inside ? ROOM_W : YARD_W;
+  const worldH = street ? STREET_H : inside ? ROOM_H : YARD_H;
+  const minScale = street ? 0.42 : inside ? 0.36 : 0.52;
   const maxScale = 2.0;
 
   const currentVisit = visitingTarget;
@@ -319,16 +396,20 @@ export function Town({ ctx }) {
     if (!el) return;
     const vw = el.clientWidth;
     const vh = el.clientHeight;
-    // 街区默认能看到大半张图，院子默认 0.92 缩放居中
     const defaultScale = street
       ? clamp(Math.max(vw / worldW, vh / worldH) * 0.9, minScale, 1.0, 0.72)
-      : 0.92;
+      : inside
+        ? clamp(Math.max(vw / worldW, vh / worldH) * 0.95, minScale, 1.2, 0.78)
+        : 0.92;
     const cx = (vw - worldW * defaultScale) / 2;
     const cy = (vh - worldH * defaultScale) / 2;
     setView(clampView(cx, cy, defaultScale));
   }
 
   useEffect(() => {
+    if (area === "inside") {
+      setDiaryPos(randomDiaryPos());
+    }
     if (!pannable) return;
     resetView();
     window.addEventListener("resize", resetView);
@@ -624,44 +705,43 @@ export function Town({ ctx }) {
   ) : null;
 
   return (
-    <main className={"townFull" + (street ? " isStreet" : "")}>
+    <main className={"townFull" + (street ? " isStreet" : inside ? " isInside" : "")}>
       {/* 模糊同色系防穿帮背景层 */}
       {pannable && (
         <div
           className="mapBlurBackdrop"
           style={{
-            backgroundImage: `url(${street ? streetMapImg : grassBgImg})`,
+            backgroundImage: `url(${street ? streetMapImg : inside ? roomBgImg : grassBgImg})`,
           }}
           aria-hidden="true"
         />
       )}
 
       {/* Full-screen Map Layer */}
-      {pannable ? (
+      <div
+        ref={viewportRef}
+        className={"mapViewport" + (isPanning ? " panning" : "")}
+        onPointerDown={onMapDown}
+        onPointerMove={onMapMove}
+        onPointerUp={onMapUp}
+        onPointerCancel={onMapUp}
+        onWheel={onWheel}
+      >
         <div
-          ref={viewportRef}
-          className={"mapViewport" + (isPanning ? " panning" : "")}
-          onPointerDown={onMapDown}
-          onPointerMove={onMapMove}
-          onPointerUp={onMapUp}
-          onPointerCancel={onMapUp}
-          onWheel={onWheel}
+          className={
+            "mapCanvas" +
+            (street ? " streetCanvas" : inside ? " roomCanvas" : "") +
+            (arrange && snap ? " grid" : "")
+          }
+          style={{
+            width: worldW,
+            height: worldH,
+            backgroundImage: `url(${street ? streetMapImg : inside ? roomBgImg : grassBgImg})`,
+            backgroundSize: street || inside ? "100% 100%" : "441px 784px",
+            transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
+            transformOrigin: "0 0",
+          }}
         >
-          <div
-            className={
-              "mapCanvas" +
-              (street ? " streetCanvas" : "") +
-              (arrange && snap ? " grid" : "")
-            }
-            style={{
-              width: worldW,
-              height: worldH,
-              backgroundImage: `url(${street ? streetMapImg : grassBgImg})`,
-              backgroundSize: street ? "100% 100%" : "441px 784px",
-              transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
-              transformOrigin: "0 0",
-            }}
-          >
             {yardMode && (
               <>
                 {/* Single cottage slot for this cottage ID (movable during arrange) */}
@@ -755,11 +835,88 @@ export function Town({ ctx }) {
                         tell(`正在逛邻居的「${spot.name}」（后期开放等级解锁）`);
                         return;
                       }
-                      if (spot.panel) setPanel(spot.panel);
+                      if (spot.page) setPage(spot.page);
+                      else if (spot.panel) setPanel(spot.panel);
                       else tell(`${spot.name} · 装修筹备中`);
                     }}
                   />
                 ))}
+              </>
+            )}
+
+            {inside && (
+              <>
+                {!arrange && (
+                  <button
+                    type="button"
+                    className="privateDoor roomBedroomDoor"
+                    style={{ left: "61.5%", top: "49.5%" }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (didPanRef.current) {
+                        didPanRef.current = false;
+                        return;
+                      }
+                      if (s.doorLocked) {
+                        setBot({ x: 64, y: 40 });
+                        speak("卧室这扇门，先别开。");
+                      } else {
+                        tell("这是卧室的门，可以直接走进去布置");
+                      }
+                    }}
+                  >
+                    {s.doorLocked ? "🔒 卧室" : "卧室"}
+                  </button>
+                )}
+                {!arrange && (
+                  <button
+                    type="button"
+                    className="decoration diaryItem roomDiaryItem"
+                    style={{ left: diaryPos.x + "%", top: diaryPos.y + "%" }}
+                    aria-label="小日记本"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (didPanRef.current) {
+                        didPanRef.current = false;
+                        return;
+                      }
+                      book();
+                    }}
+                  >
+                    <Item id="diary" />
+                  </button>
+                )}
+                {furniture.map(({ id, x, y }) =>
+                  arrange ? (
+                    <Drag
+                      key={id}
+                      pos={{ x, y }}
+                      move={(pos) => place(id, pos)}
+                      click={() => tell("拖动调整位置，想收起请点下方物品")}
+                      label={"拖动" + id}
+                      kind="object roomItem"
+                    >
+                      <Item id={id} />
+                    </Drag>
+                  ) : (
+                    <button
+                      key={id}
+                      className="decoration roomItem"
+                      style={{ left: x + "%", top: y + "%" }}
+                      aria-label={id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (didPanRef.current) {
+                          didPanRef.current = false;
+                          return;
+                        }
+                        tell(GOODS.find((g) => g.id === id)?.name || "摆件");
+                      }}
+                    >
+                      <Item id={id} />
+                    </button>
+                  ),
+                )}
               </>
             )}
 
@@ -771,7 +928,7 @@ export function Town({ ctx }) {
                   move={setMe}
                   click={null}
                   label="我"
-                  kind={"person " + (street ? "streetPerson" : "yardPerson") + (meWalk.active ? " walking" : "")}
+                  kind={"person " + (street ? "streetPerson" : inside ? "roomPerson" : "yardPerson") + (meWalk.active ? " walking" : "")}
                   style={{ "--walk-dur": `${meWalk.dur}s` }}
                   header={myNameNode}
                 >
@@ -783,7 +940,7 @@ export function Town({ ctx }) {
                     move={setBot}
                     click={poke}
                     label={"戳戳" + (townBot.name || "小伙伴")}
-                    kind={"person " + (street ? "streetPerson" : "yardPerson") + (botWalk.active ? " walking" : "")}
+                    kind={"person " + (street ? "streetPerson" : inside ? "roomPerson" : "yardPerson") + (botWalk.active ? " walking" : "")}
                     style={{ "--walk-dur": `${botWalk.dur}s` }}
                     header={botNameNode}
                   >
@@ -797,98 +954,8 @@ export function Town({ ctx }) {
                 )}
               </>
             )}
-          </div>
         </div>
-      ) : (
-        <div
-          className={"fullScene" + (arrange && snap ? " grid" : "")}
-          onClick={moveInside}
-        >
-          <Landscape area="inside" />
-          {inside && !arrange && (
-            <button
-              className="privateDoor"
-              onClick={() => {
-                if (s.doorLocked) {
-                  setBot({ x: 78, y: 57 });
-                  speak("这扇门，先别开。");
-                } else speak("小机房间还没布置好");
-              }}
-            >
-              {s.doorLocked ? "🔒 小机房间" : "小机房间"}
-            </button>
-          )}
-          {/* 小日记本固定放在屋内，由小机决定位置，不能扔在室外 */}
-          {inside && !arrange && (
-            <button
-              type="button"
-              className="decoration diaryItem"
-              style={{ left: BOT_DIARY_POS.x + "%", top: BOT_DIARY_POS.y + "%" }}
-              aria-label="小日记本"
-              onClick={book}
-            >
-              <Item id="diary" />
-            </button>
-          )}
-          {furniture.map(({ id, x, y }) =>
-            arrange ? (
-              <Drag
-                key={id}
-                pos={{ x, y }}
-                move={(pos) => place(id, pos)}
-                click={() => tell("拖动调整位置，想收起请点下方物品")}
-                label={"拖动" + id}
-                kind="object"
-              >
-                <Item id={id} />
-              </Drag>
-            ) : (
-              <button
-                key={id}
-                className="decoration"
-                style={{ left: x + "%", top: y + "%" }}
-                aria-label={id}
-                onClick={() =>
-                  tell(GOODS.find((g) => g.id === id)?.name || "摆件")
-                }
-              >
-                <Item id={id} />
-              </button>
-            ),
-          )}
-          {!arrange && (
-            <>
-              <Drag
-                pos={me}
-                move={setMe}
-                click={null}
-                label="我"
-                kind={"person" + (meWalk.active ? " walking" : "")}
-                style={{ "--walk-dur": `${meWalk.dur}s` }}
-                header={myNameNode}
-              >
-                <Avatar look={s.human.look} />
-              </Drag>
-              <Drag
-                pos={bot}
-                move={setBot}
-                click={poke}
-                label={"戳戳" + (townBot.name || "小伙伴")}
-                kind={"person" + (botWalk.active ? " walking" : "")}
-                style={{ "--walk-dur": `${botWalk.dur}s` }}
-                header={botNameNode}
-              >
-                <Avatar look={townBot.look} />
-              </Drag>
-              {speech && (
-                <div className="bubble" role="status">
-                  {speech}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
+      </div>
 
       {/* Top-Right HUD: Coins (+ multi-bot switch when >1 bots) */}
       <div className="hudTopRight">
@@ -1046,7 +1113,7 @@ export function Town({ ctx }) {
           </div>
           <small>点下方物品摆放/收起，按住地图里的家具或小屋拖动</small>
           <div className="inventory">
-            {GOODS.filter((g) => s.owned.includes(g.id) && g.shop === "home").map(
+            {GOODS.filter((g) => g.shop === "home" && (g.price === 0 || s.owned.includes(g.id))).map(
               ({ id, name }) => (
                 <button
                   key={id}
@@ -1056,7 +1123,7 @@ export function Town({ ctx }) {
                       id,
                       s.layout[area]?.[id]
                         ? null
-                        : { x: 40 + Math.random() * 20, y: 66 },
+                        : { x: 35 + Math.random() * 30, y: 45 + Math.random() * 20 },
                     )
                   }
                 >
@@ -1065,14 +1132,142 @@ export function Town({ ctx }) {
                 </button>
               ),
             )}
-            <button onClick={() => setPanel("home")}
+            <button onClick={() => setPage("dock")}
             >
               <I n="plus" />
-              添置家具
+              星河码头
             </button>
           </div>
         </div>
       )}
+    </main>
+  );
+}
+
+export function DockShopPage({ ctx }) {
+  const { s, setS, tell, setPage } = ctx;
+  const [tab, setTab] = useState("furniture");
+  const unlockedHouses = Array.isArray(s.unlockedHouses)
+    ? s.unlockedHouses
+    : [s.houseStyle || "house_1"];
+  const furnitures = GOODS.filter((g) => g.shop === "home" && g.price > 0);
+  return (
+    <main className="onboarding fullStage dressFull dockShopPage">
+      <div className="dressFullTop">
+        <button
+          type="button"
+          className="hudIconBtn"
+          aria-label="返回街区"
+          onClick={() => setPage("town")}
+        >
+          <I n="back" size={20} />
+        </button>
+        <b style={{ fontSize: 15, color: "#5b4b75" }}>星河码头</b>
+        <span className="hudCoinPill" style={{ pointerEvents: "none" }}>
+          <I n="coin" size={15} />
+          <span>{s.coins}</span>
+        </span>
+      </div>
+      <div className="dockShopBody">
+        <div className="partTabs" style={{ marginBottom: 12 }}>
+          <button
+            type="button"
+            className={tab === "furniture" ? "on" : ""}
+            onClick={() => setTab("furniture")}
+          >
+            家居摆件
+          </button>
+          <button
+            type="button"
+            className={tab === "house" ? "on" : ""}
+            onClick={() => setTab("house")}
+          >
+            小屋房型
+          </button>
+        </div>
+        {tab === "furniture" ? (
+          <div className="optionCards dockGrid">
+            {furnitures.map((g) => {
+              const owned = s.owned.includes(g.id);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={"optionCard" + (owned ? " on" : " locked")}
+                  onClick={() => {
+                    if (owned) {
+                      tell?.(`「${g.name}」已在布置栏里啦`);
+                      return;
+                    }
+                    if (s.coins < g.price) {
+                      tell?.(`购买「${g.name}」还需要 ${g.price - s.coins} 金币`);
+                      return;
+                    }
+                    setS((old) => buy(old, g.id));
+                    tell?.(`已购入「${g.name}」（-${g.price} 金币），放进布置栏了`);
+                  }}
+                >
+                  <span className="optionThumb">
+                    <Item id={g.id} />
+                    {owned ? (
+                      <span className="optionPrice" style={{ background: "#e9f6ec", borderColor: "#b7dfc2", color: "#2f6c43" }}>
+                        已拥有
+                      </span>
+                    ) : (
+                      <span className="optionPrice">
+                        <I n="coin" size={10} />
+                        {g.price}
+                      </span>
+                    )}
+                  </span>
+                  <b>{g.name}</b>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="dockHouseList">
+            {HOUSE_STYLES.map((h) => {
+              const unlocked = unlockedHouses.includes(h.id);
+              const using = s.houseStyle === h.id;
+              return (
+                <div className="good dockHouseRow" key={h.id}>
+                  <img
+                    src={HOUSE_PREVIEWS[h.id]}
+                    alt={h.name}
+                    className="shopHouseThumb"
+                    draggable="false"
+                  />
+                  <b>{h.name}</b>
+                  <button
+                    type="button"
+                    disabled={using || (!unlocked && s.coins < h.price)}
+                    onClick={() => {
+                      setS((old) => unlockHouse(old, h.id));
+                      tell?.(
+                        unlocked ? `已切换为${h.name}` : `已解锁并切换为${h.name}`,
+                      );
+                    }}
+                  >
+                    {using ? (
+                      "使用中"
+                    ) : unlocked ? (
+                      "切换"
+                    ) : s.coins < h.price ? (
+                      `还差 ${h.price - s.coins}`
+                    ) : (
+                      <>
+                        <I n="coin" />
+                        {h.price}
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </main>
   );
 }

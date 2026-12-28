@@ -272,6 +272,29 @@ export const GOODS = [
   { id: "plant", name: "窗台绿植", emoji: "🪴", shop: "home", price: 60 },
   { id: "lamp", name: "蘑菇夜灯", emoji: "🍄", shop: "home", price: 90 },
   { id: "sofa", name: "云朵沙发", emoji: "🛋️", shop: "home", price: 150 },
+  { id: "f_sofa_cream", name: "奶油双人沙发", shop: "home", price: 0 },
+  { id: "f_bed_plaid", name: "格纹双人床", shop: "home", price: 0 },
+  { id: "f_dining_set", name: "原木餐桌椅", shop: "home", price: 0 },
+  { id: "f_desk_set", name: "原木书桌椅", shop: "home", price: 0 },
+  { id: "f_rug_rect", name: "蕾丝方地毯", shop: "home", price: 0 },
+  { id: "f_chair_sage", name: "抹茶单人椅", shop: "home", price: 98 },
+  { id: "f_chair_cream", name: "奶油单人椅", shop: "home", price: 98 },
+  { id: "f_wood_table", name: "原木花瓶桌", shop: "home", price: 128 },
+  { id: "f_rug_oval", name: "花边椭圆毯", shop: "home", price: 108 },
+  { id: "f_round_bed_flower", name: "花朵圆床", shop: "home", price: 228 },
+  { id: "f_round_bed_throw", name: "搭毯圆窝", shop: "home", price: 218 },
+  { id: "f_bookshelf", name: "绿植原木书架", shop: "home", price: 168 },
+  { id: "f_sofa_curved", name: "弧形奶油沙发", shop: "home", price: 248 },
+  { id: "f_round_sofa_big", name: "云朵大圆沙发", shop: "home", price: 268 },
+  { id: "f_pillow_plaid", name: "格纹抱枕", shop: "home", price: 58 },
+  { id: "f_cushion_flower", name: "花朵坐垫", shop: "home", price: 68 },
+  { id: "f_plush_bunny", name: "奶油小兔玩偶", shop: "home", price: 88 },
+  { id: "f_plush_bear", name: "泰迪小熊玩偶", shop: "home", price: 88 },
+  { id: "f_tv_stand", name: "电视与木柜", shop: "home", price: 188 },
+  { id: "f_laptop", name: "手绘笔记本", shop: "home", price: 128 },
+  { id: "f_wardrobe", name: "奶油双门衣柜", shop: "home", price: 198 },
+  { id: "f_coffee_table", name: "小圆茶几", shop: "home", price: 118 },
+  { id: "f_table_lamp", name: "暖光小台灯", shop: "home", price: 78 },
 ];
 export const JOBS = [
   "把今天的第一杯拿铁做成了小熊",
@@ -977,7 +1000,7 @@ export function importSave(raw) {
   };
   s.showNames = raw.showNames !== false;
   for (const area of ["inside", "outside"])
-    for (const id of ["diary", ...s.owned]) {
+    for (const id of ["diary", ...s.owned, ...GOODS.filter((g) => g.price === 0).map((g) => g.id)]) {
       const p = obj(raw.layout?.[area]?.[id]);
       if (typeof p.x === "number" && typeof p.y === "number")
         s.layout[area][id] = {

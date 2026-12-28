@@ -372,11 +372,21 @@ export function ResidentCardModal({ ctx, close }) {
                   <LaceAvatarFrame src={human.avatar} onPick={handleAvatarPick} />
                 </div>
                 <div className="idInfoCol">
-                  <div className="meCardNameBox">
+                  <div
+                    className="meCardNameBox"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <span className="idLabel">昵称</span>
-                    <strong className="meCardNameVal">
-                      {human.name || "小镇居民"}
-                    </strong>
+                    <input
+                      type="text"
+                      className="meCardNameInput"
+                      maxLength={24}
+                      value={human.name || ""}
+                      placeholder="小镇居民"
+                      onChange={(e) =>
+                        patch({ human: { ...human, name: e.target.value } })
+                      }
+                    />
                   </div>
                   <div className="idNumRow">
                     <span className="idNumTag">ID</span>
@@ -446,18 +456,6 @@ export function ResidentCardModal({ ctx, close }) {
           </div>
         </div>
       </div>
-
-      <button
-        type="button"
-        className="meCardCloseBtn"
-        aria-label="关闭卡片"
-        onClick={(e) => {
-          e.stopPropagation();
-          close();
-        }}
-      >
-        <I n="close" size={18} />
-      </button>
     </div>
   );
 }
