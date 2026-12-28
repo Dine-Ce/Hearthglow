@@ -33,7 +33,7 @@ import { APP_VERSION } from "./updater.js";
 import { Account, ResidentCardModal } from "./features/Account.jsx";
 import { DEFAULT_TRACKS } from "./features/MusicModule.jsx";
 import { AuthGate } from "./features/AuthGate.jsx";
-import { loadSession } from "./supabase.js";
+import { loadSession, ensureFreshSession } from "./supabase.js";
 import { scheduleAwayNotifications, cancelAwayNotifications } from "./lib/nativeNotify.js";
 import "./style.css";
 const titles = {
@@ -680,6 +680,14 @@ function App() {
     setPanel(null);
     tell("已恢复小镇存档");
   }
+  useEffect(() => {
+    const onSession = (e) => setSession(e.detail || null);
+    window.addEventListener("hearthglow:session", onSession);
+    if (session?.refresh_token) {
+      ensureFreshSession(session).catch(() => {});
+    }
+    return () => window.removeEventListener("hearthglow:session", onSession);
+  }, []);
   useEffect(() => {
     try {
       localStorage.setItem(KEY, exportSave(s));

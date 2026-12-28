@@ -122,20 +122,103 @@ export async function updateUserPassword(accessToken, password) {
   return data;
 }
 
-// 刷新 token
-export async function refreshSession(refreshToken) {
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({ refresh_token: refreshToken }),
-  });
-  const data = await parseJson(res);
-  if (!res.ok) {
-    saveSession(null);
-    throw new Error(formatError(data, "登录状态已过期，请重新登录"));
+let activeSessionRefreshPromise = null;
+
+export function emitSessionUpdate(nextSession) {
+  try {
+    window.dispatchEvent(new CustomEvent("hearthglow:session", { detail: nextSession }));
+  } catch {
+    // ignore in non-browser env
   }
-  saveSession(data);
-  return data;
+}
+
+export function isJwtExpiredError(status, data) {
+  if (status === 401) return true;
+  const msg = String(data?.msg || data?.error_description || data?.message || data?.error || "");
+  return /jwt\s*expired|invalid\s*jwt|token.*expired|bad_jwt/i.test(msg);
+}
+
+export function isTokenLikelyExpired(session, skewSeconds = 60) {
+  if (!session?.access_token) return true;
+  try {
+    if (typeof session.expires_at === "number") {
+      return session.expires_at * 1000 <= Date.now() + skewSeconds * 1000;
+    }
+    const parts = session.access_token.split(".");
+    if (parts.length !== 3) return false;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(b64));
+    if (typeof payload?.exp === "number") {
+      return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+// 刷新 token（并发合并，避免同时多次刷新把 refresh_token 作废）
+export async function refreshSession(refreshToken) {
+  if (!refreshToken) throw new Error("登录状态已过期，请重新登录");
+  if (activeSessionRefreshPromise) return activeSessionRefreshPromise;
+  activeSessionRefreshPromise = (async () => {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    const data = await parseJson(res);
+    if (!res.ok) {
+      saveSession(null);
+      emitSessionUpdate(null);
+      throw new Error(formatError(data, "登录状态已过期，请重新登录"));
+    }
+    saveSession(data);
+    emitSessionUpdate(data);
+    return data;
+  })();
+  try {
+    return await activeSessionRefreshPromise;
+  } finally {
+    activeSessionRefreshPromise = null;
+  }
+}
+
+export async function ensureFreshSession(session) {
+  if (!session?.access_token) return null;
+  if (isTokenLikelyExpired(session) && session.refresh_token) {
+    try {
+      return await refreshSession(session.refresh_token);
+    } catch {
+      return session;
+    }
+  }
+  return session;
+}
+
+async function fetchAuthed(session, url, options = {}) {
+  const cur = (await ensureFreshSession(session)) || session;
+  const doFetch = (sess) =>
+    fetch(url, {
+      ...options,
+      headers: {
+        ...authHeaders(sess?.access_token || null),
+        ...(options.headers || {}),
+      },
+    });
+  let res = await doFetch(cur);
+  let data = await parseJson(res);
+  if (!res.ok && isJwtExpiredError(res.status, data) && cur?.refresh_token) {
+    try {
+      const next = await refreshSession(cur.refresh_token);
+      res = await doFetch(next);
+      data = await parseJson(res);
+      return { res, data, session: next };
+    } catch (err) {
+      return { res, data: { message: err?.message || "登录状态已过期，请重新登录" }, session: null };
+    }
+  }
+  return { res, data, session: cur };
 }
 
 export async function signOut(accessToken) {
@@ -272,11 +355,11 @@ export async function syncTownProfile(session, { humanId, email = "", displayNam
 // 管理员专用：拉取全部已登记玩家 ID 列表（优先 town_profiles，缺字段则兼容）
 export async function fetchAllTownProfiles(session) {
   if (!session?.access_token) throw new Error("请先登录管理员账号");
-  const res = await fetch(
+  const { res, data } = await fetchAuthed(
+    session,
     `${SUPABASE_URL}/rest/v1/town_profiles?select=*&order=human_id.asc&limit=500`,
-    { method: "GET", headers: authHeaders(session.access_token) },
+    { method: "GET" },
   );
-  const data = await parseJson(res);
   if (!res.ok) {
     throw new Error(formatError(data, `读取居民台账失败 (${res.status})`));
   }
@@ -329,41 +412,43 @@ export async function lookupIdentity(session, id, kind = "bot") {
 
 // 许愿板：提交许愿（直达管理员）
 export async function submitWishCloud(session, wish) {
-  if (!session?.access_token) return null;
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/town_wishes`, {
-    method: "POST",
-    headers: {
-      ...authHeaders(session.access_token),
-      Prefer: "return=representation",
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
+  const { res, data } = await fetchAuthed(
+    session,
+    `${SUPABASE_URL}/rest/v1/town_wishes`,
+    {
+      method: "POST",
+      headers: {
+        Prefer: "return=representation",
+      },
+      body: JSON.stringify({
+        id: wish.id,
+        author_id: wish.authorId,
+        author_name: wish.authorName,
+        category: wish.category,
+        title: wish.title,
+        content: wish.content,
+        status: "pending",
+        created_at: new Date(wish.time || Date.now()).toISOString(),
+      }),
     },
-    body: JSON.stringify({
-      id: wish.id,
-      author_id: wish.authorId,
-      author_name: wish.authorName,
-      category: wish.category,
-      title: wish.title,
-      content: wish.content,
-      status: "pending",
-      created_at: new Date(wish.time || Date.now()).toISOString(),
-    }),
-  });
-  if (!res.ok) return null;
-  const data = await parseJson(res);
+  );
+  if (!res.ok) throw new Error(formatError(data, `提交许愿失败 (${res.status})`));
   return Array.isArray(data) ? data[0] : data;
 }
 
 // 许愿板：拉取许愿列表（管理员看全部，普通玩家看自己的）
 export async function fetchWishesCloud(session, humanId) {
-  if (!session?.access_token) return null;
+  if (!session?.access_token) throw new Error("请先登录邮箱账号");
   const isAdmin = humanId === "000000";
   const filter = isAdmin ? "" : `author_id=eq.${encodeURIComponent(humanId)}&`;
-  const res = await fetch(
+  const { res, data } = await fetchAuthed(
+    session,
     `${SUPABASE_URL}/rest/v1/town_wishes?${filter}order=created_at.desc&limit=100`,
-    { method: "GET", headers: authHeaders(session.access_token) },
+    { method: "GET" },
   );
-  if (!res.ok) return null;
-  const data = await parseJson(res);
-  if (!Array.isArray(data)) return null;
+  if (!res.ok) throw new Error(formatError(data, `读取许愿失败 (${res.status})`));
+  if (!Array.isArray(data)) return [];
   return data.map((row) => ({
     id: row.id,
     authorId: row.author_id || "000001",
@@ -384,13 +469,13 @@ export async function fetchWishesCloud(session, humanId) {
 
 // 许愿板：管理员回复许愿并写入对方系统信件
 export async function replyWishCloud(session, wish, replyText) {
-  if (!session?.access_token) return null;
+  if (!session?.access_token) throw new Error("请先登录管理员账号");
   const nowIso = new Date().toISOString();
-  const res = await fetch(
+  const { res, data } = await fetchAuthed(
+    session,
     `${SUPABASE_URL}/rest/v1/town_wishes?id=eq.${encodeURIComponent(wish.id)}`,
     {
       method: "PATCH",
-      headers: authHeaders(session.access_token),
       body: JSON.stringify({
         status: "replied",
         reply_content: replyText,
@@ -398,11 +483,10 @@ export async function replyWishCloud(session, wish, replyText) {
       }),
     },
   );
-  if (!res.ok) return null;
+  if (!res.ok) throw new Error(formatError(data, `回复许愿失败 (${res.status})`));
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/town_system_mails`, {
+    await fetchAuthed(session, `${SUPABASE_URL}/rest/v1/town_system_mails`, {
       method: "POST",
-      headers: authHeaders(session.access_token),
       body: JSON.stringify({
         id: `sys_${Date.now().toString(36)}`,
         to_human_id: wish.authorId,
@@ -422,12 +506,12 @@ export async function replyWishCloud(session, wish, replyText) {
 // 拉取云端系统信件
 export async function fetchSystemMailsCloud(session, humanId) {
   if (!session?.access_token || !humanId) return null;
-  const res = await fetch(
+  const { res, data } = await fetchAuthed(
+    session,
     `${SUPABASE_URL}/rest/v1/town_system_mails?to_human_id=eq.${encodeURIComponent(humanId)}&order=created_at.desc&limit=60`,
-    { method: "GET", headers: authHeaders(session.access_token) },
+    { method: "GET" },
   );
   if (!res.ok) return null;
-  const data = await parseJson(res);
   if (!Array.isArray(data)) return null;
   return data.map((row) => ({
     id: row.id,

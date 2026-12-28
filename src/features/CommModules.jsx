@@ -479,29 +479,31 @@ export function WishModule({ ctx }) {
   const [activeWishId, setActiveWishId] = useState(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [syncError, setSyncError] = useState("");
 
   const wishes = s.wishes || [];
   const activeWish = wishes.find((w) => w.id === activeWishId) || null;
 
-  useEffect(() => {
-    let alive = true;
-    async function syncWishes() {
-      if (!session?.access_token) return;
-      try {
-        const remote = await fetchWishesCloud(session, humanId);
-        if (!alive || !remote) return;
-        const map = new Map((s.wishes || []).map((w) => [w.id, w]));
-        for (const r of remote) map.set(r.id, r);
-        const merged = [...map.values()].sort((x, y) => (y.time || 0) - (x.time || 0)).slice(0, 120);
-        patch({ wishes: merged });
-      } catch {
-        // offline fallback
-      }
+  async function syncWishes() {
+    if (!session?.access_token) {
+      setSyncError("未登录云端账号");
+      return;
     }
+    setSyncError("");
+    try {
+      const remote = await fetchWishesCloud(session, humanId);
+      if (!remote) return;
+      const map = new Map((s.wishes || []).map((w) => [w.id, w]));
+      for (const r of remote) map.set(r.id, r);
+      const merged = [...map.values()].sort((x, y) => (y.time || 0) - (x.time || 0)).slice(0, 120);
+      patch({ wishes: merged });
+    } catch (err) {
+      setSyncError(err?.message || "同步许愿失败");
+    }
+  }
+
+  useEffect(() => {
     syncWishes();
-    return () => {
-      alive = false;
-    };
   }, [session?.access_token, humanId]);
 
   async function handleSubmitWish(e) {
@@ -509,6 +511,7 @@ export function WishModule({ ctx }) {
     const cleanContent = content.trim();
     if (!cleanContent || busy) return;
     setBusy(true);
+    setSyncError("");
     const wish = {
       id: makeId("wish"),
       authorId: humanId,
@@ -522,14 +525,16 @@ export function WishModule({ ctx }) {
     };
     try {
       await submitWishCloud(session, wish);
-    } catch {
-      // fallback local
+      tell?.("许愿已投递给管理员，回复会进入你的系统信件");
+    } catch (err) {
+      const msg = err?.message || "云端投递失败";
+      setSyncError(msg);
+      tell?.(`仅保存在本机：${msg}`);
     }
     patch({ wishes: [wish, ...wishes].slice(0, 120) });
     setTitle("");
     setContent("");
     setBusy(false);
-    tell?.("许愿已投递给管理员，回复会进入你的系统信件");
   }
 
   async function handleAdminReply(e) {
@@ -538,11 +543,15 @@ export function WishModule({ ctx }) {
     const text = replyDraft.trim();
     if (!text) return;
     setBusy(true);
+    setSyncError("");
     const now = Date.now();
     try {
       await replyWishCloud(session, activeWish, text);
-    } catch {
-      // fallback local
+      tell?.("已回复并投递到对方的系统信件");
+    } catch (err) {
+      const msg = err?.message || "云端回复失败";
+      setSyncError(msg);
+      tell?.(`云端同步失败：${msg}`);
     }
     const nextWishes = wishes.map((w) =>
       w.id === activeWish.id
@@ -563,14 +572,13 @@ export function WishModule({ ctx }) {
       read: false,
       replies: [],
     };
-    const nextMails =
+    const nextMails = 
       activeWish.authorId === humanId
         ? [sysMail, ...(s.mails || [])].slice(0, 120)
         : s.mails || [];
     patch({ wishes: nextWishes, mails: nextMails });
     setReplyDraft("");
     setBusy(false);
-    tell?.("已回复并投递到对方的系统信件");
   }
 
   if (isAdmin) {
@@ -578,7 +586,14 @@ export function WishModule({ ctx }) {
       <div className="hgModStack">
         <div className="hgShellNote">
           管理员（ID000000）许愿收件箱 · 共 {wishes.length} 条来信，点开卡片即可查看并回信至对方「系统信件」
+          <button type="button" className="hgMiniDelBtn" style={{ marginLeft: 8 }} onClick={syncWishes}>刷新</button>
         </div>
+        {syncError && (
+          <div className="hgModCard" style={{ color: "#c94040" }}>
+            <b>同步失败</b>
+            <small>{syncError}</small>
+          </div>
+        )}
 
         {activeWish ? (
           <article className="hgModCard">
@@ -671,6 +686,12 @@ export function WishModule({ ctx }) {
       <div className="hgShellNote">
         把想要的功能、外观或遇到的 Bug 写在这里，会直接送达管理员（ID000000），管理员回复会发到你的「系统信件」
       </div>
+      {syncError && (
+        <div className="hgModCard" style={{ color: "#c94040" }}>
+          <b>同步失败</b>
+          <small>{syncError}</small>
+        </div>
+      )}
       <form className="hgModCard" onSubmit={handleSubmitWish}>
         <div className="hgModRow" style={{ flexWrap: "wrap" }}>
           {["功能", "外观", "Bug", "其他"].map((cat) => (
