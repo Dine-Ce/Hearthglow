@@ -9,7 +9,27 @@ import {
   updateUserPassword,
   downloadCloudSave,
   claimTownIdentity,
+  isHumanIdTaken,
+  syncTownProfile,
 } from "../supabase.js";
+
+const ADMIN_EMAILS = new Set(["2015888673@qq.com", "1656841782@qq.com"]);
+
+async function allocateUniqueHumanId(sess, existingId = "") {
+  const userEmail = String(sess?.user?.email || "").trim().toLowerCase();
+  if (ADMIN_EMAILS.has(userEmail)) return "000000";
+  const cleanExisting = String(existingId || "").trim();
+  if (/^\d{6}$/.test(cleanExisting) && cleanExisting !== "000000") {
+    const taken = await isHumanIdTaken(sess, cleanExisting, sess?.user?.id || "");
+    if (!taken) return cleanExisting;
+  }
+  for (let i = 0; i < 10; i++) {
+    const candidate = String(Math.floor(100000 + Math.random() * 900000));
+    const taken = await isHumanIdTaken(sess, candidate, sess?.user?.id || "");
+    if (!taken) return candidate;
+  }
+  return String(Date.now() % 900000 + 100000);
+}
 
 // 进游戏前的统一淡紫卡片：登录（邮箱+密码） / 注册（邮箱+验证码+设置密码）
 export function AuthGate({ ctx }) {
@@ -40,15 +60,24 @@ export function AuthGate({ ctx }) {
     } catch {
       // 网络波动或尚未执行 SQL 时先不阻断登录
     }
+    const userEmail = String(sess?.user?.email || "").trim();
+    const isAdminEmail = ADMIN_EMAILS.has(userEmail.toLowerCase());
+    let remoteSave = null;
+    try {
+      const row = await downloadCloudSave(sess);
+      if (row?.save_data) remoteSave = importSave(row.save_data);
+    } catch {
+      // 云端暂无存档或网络波动时保留本地进度
+    }
+    const seedId = isAdminEmail
+      ? "000000"
+      : identity?.human_id && identity.human_id !== "000000"
+        ? identity.human_id
+        : remoteSave?.human?.id && remoteSave.human.id !== "000000"
+          ? remoteSave.human.id
+          : "";
+    const finalHumanId = await allocateUniqueHumanId(sess, seedId);
     const applyIdentity = (saveObj) => {
-      let finalHumanId = identity?.human_id;
-      const userEmail = sess?.user?.email || "";
-      if (userEmail.toLowerCase() === "2015888673@qq.com" || userEmail.toLowerCase() === "1656841782@qq.com") {
-        finalHumanId = "000000";
-      } else if (!finalHumanId || finalHumanId === "000000") {
-        // 其他新用户随机领取 6 位独立数字 ID，避免撞号
-        finalHumanId = String(Math.floor(100000 + Math.random() * 899999));
-      }
       const next = { ...saveObj, human: { ...saveObj.human, id: finalHumanId } };
       if (Array.isArray(next.assistants) && next.assistants.length > 0) {
         next.assistants = next.assistants.map((bot, idx) =>
@@ -63,17 +92,25 @@ export function AuthGate({ ctx }) {
       }
       return next;
     };
+    const targetSave = remoteSave ? applyIdentity(remoteSave) : null;
+    const firstBot = targetSave?.assistants?.[0] || {};
     try {
-      const row = await downloadCloudSave(sess);
-      if (row?.save_data) {
-        restore(applyIdentity(importSave(row.save_data)));
-        tell("欢迎回来，已同步云端小镇");
-        return;
-      }
+      await syncTownProfile(sess, {
+        humanId: finalHumanId,
+        email: userEmail,
+        displayName: targetSave?.human?.name || "",
+        cottageId: identity?.cottage_id || firstBot.cottageId || "",
+        initialBotId: identity?.initial_bot_id || firstBot.botId || "",
+      });
     } catch {
-      // 云端暂无存档或网络波动时保留本地进度
+      // 实时同步失败不阻塞进入小镇
     }
-    if (identity?.human_id && setS) {
+    if (targetSave) {
+      restore(targetSave);
+      tell("欢迎回来，已同步云端小镇");
+      return;
+    }
+    if (setS) {
       setS((prev) => applyIdentity(prev));
     }
     tell(welcomeMsg);

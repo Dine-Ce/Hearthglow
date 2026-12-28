@@ -20,6 +20,14 @@ import { MusicModule } from "./MusicModule.jsx";
 import { MailboxModule, WishModule, CallModule } from "./CommModules.jsx";
 import { SettingsModule } from "./SettingsModule.jsx";
 import { CharacterCardModule } from "./CharacterCardModule.jsx";
+import { AdminRegistryModule } from "./AdminRegistryModule.jsx";
+
+const ADMIN_EMAILS = new Set(["2015888673@qq.com", "1656841782@qq.com"]);
+function isAdminUser(s, session) {
+  const id = String(s?.human?.id || "").padStart(6, "0");
+  const email = String(session?.user?.email || "").trim().toLowerCase();
+  return id === "000000" || ADMIN_EMAILS.has(email);
+}
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const TEMP_CACHE_KEY = "hearthglow.weather.temp.v1";
@@ -110,6 +118,7 @@ function AppGlyph({ id }) {
     mailbox: "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm0 1l8 6 8-6",
     settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-1.7-1L14.8 3h-5.6l-.4 2.9a7.6 7.6 0 0 0-1.7 1L4.7 6 2.7 9.4l2 1.6a7.4 7.4 0 0 0 0 2l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 1.7 1l.4 2.9h5.6l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.4.9 2-3.4-2-1.6c.1-.3.1-.7.1-1z",
     wish: "M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3zm6 12l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15z",
+    admin: "M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3zm-2.5 9l1.8 1.8 3.7-3.8",
   };
   return (
     <svg
@@ -174,8 +183,9 @@ export function PhoneHome({ ctx, onOpenChat, onOpenApp }) {
   }, []);
 
   const { time, date, week } = formatClock(now);
+  const isAdmin = isAdminUser(s, ctx.session);
   const gridApps = PHONE_APPS.filter((app) =>
-    ["cards", "forum", "memo", "diary", "dress", "memory", "album", "music", "recorder", "anniversary", "wish"].includes(app.id),
+    ["cards", "forum", "memo", "diary", "dress", "memory", "album", "music", "recorder", "anniversary", "wish", ...(isAdmin ? ["admin"] : [])].includes(app.id),
   );
   const dockApps = PHONE_APPS.filter((app) =>
     ["messages", "call", "mailbox", "settings"].includes(app.id),
@@ -584,6 +594,7 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
         {appId === "settings" && <SettingsModule ctx={ctx} />}
 
         {appId === "wish" && <WishModule ctx={ctx} />}
+        {appId === "admin" && isAdminUser(s, ctx.session) && <AdminRegistryModule ctx={ctx} />}
       </section>
     </main>
   );

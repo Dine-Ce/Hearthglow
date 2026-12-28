@@ -93,6 +93,7 @@ export const PHONE_APPS = [
   { id: "mailbox", name: "信箱", desc: "系统信件 · 小机来信 · 邻居来信" },
   { id: "settings", name: "设置", desc: "本地工具、默认模型与离开提醒" },
   { id: "wish", name: "许愿", desc: "提交想要的更新与反馈（直达管理员）" },
+  { id: "admin", name: "居民台账", desc: "仅管理员可见 · 已注册玩家 ID 与去重记录", adminOnly: true },
 ];
 export const PARTS = {
   hair: "发型",

@@ -209,6 +209,89 @@ export async function claimTownIdentity(session) {
   return data;
 }
 
+// 检查 6 位玩家 ID 是否已被其他账号占用（用于注册时去重）
+export async function isHumanIdTaken(session, humanId, currentUserId = "") {
+  const cleanId = String(humanId || "").trim().padStart(6, "0");
+  if (!/^\d{6}$/.test(cleanId)) return true;
+  if (cleanId === "000000") return true;
+  try {
+    const token = session?.access_token || null;
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/town_profiles?human_id=eq.${encodeURIComponent(cleanId)}&select=user_id,human_id&limit=1`,
+      { method: "GET", headers: authHeaders(token) },
+    );
+    if (!res.ok) return false;
+    const data = await parseJson(res);
+    if (!Array.isArray(data) || data.length === 0) return false;
+    const row = data[0];
+    return row.user_id && currentUserId ? row.user_id !== currentUserId : true;
+  } catch {
+    return false;
+  }
+}
+
+// 注册/登录时实时同步玩家 ID 到后台 town_profiles 表
+export async function syncTownProfile(session, { humanId, email = "", displayName = "", cottageId = "", initialBotId = "" } = {}) {
+  if (!session?.access_token || !session?.user?.id) return null;
+  const cleanHumanId = String(humanId || "").trim().padStart(6, "0");
+  if (!/^\d{6}$/.test(cleanHumanId)) return null;
+  const userEmail = String(email || session.user.email || "").trim();
+  const basePayload = {
+    user_id: session.user.id,
+    human_id: cleanHumanId,
+    cottage_id: String(cottageId || "").trim() || null,
+    initial_bot_id: String(initialBotId || "").trim() || null,
+  };
+  const fullPayload = {
+    ...basePayload,
+    email: userEmail || null,
+    display_name: String(displayName || "").trim().slice(0, 32) || null,
+    updated_at: new Date().toISOString(),
+  };
+  const tryUpsert = async (payload) => {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/town_profiles?on_conflict=user_id`, {
+      method: "POST",
+      headers: {
+        ...authHeaders(session.access_token),
+        Prefer: "resolution=merge-duplicates,return=representation",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { ok: false, status: res.status, data: await parseJson(res) };
+    const data = await parseJson(res);
+    return { ok: true, data: Array.isArray(data) ? data[0] : data };
+  };
+  const first = await tryUpsert(fullPayload);
+  if (first.ok) return first.data;
+  // 如果云端表尚未加 email / display_name / updated_at 列，回退到基础列
+  const fallback = await tryUpsert(basePayload);
+  if (fallback.ok) return fallback.data;
+  return null;
+}
+
+// 管理员专用：拉取全部已登记玩家 ID 列表（优先 town_profiles，缺字段则兼容）
+export async function fetchAllTownProfiles(session) {
+  if (!session?.access_token) throw new Error("请先登录管理员账号");
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/town_profiles?select=*&order=human_id.asc&limit=500`,
+    { method: "GET", headers: authHeaders(session.access_token) },
+  );
+  const data = await parseJson(res);
+  if (!res.ok) {
+    throw new Error(formatError(data, `读取居民台账失败 (${res.status})`));
+  }
+  if (!Array.isArray(data)) return [];
+  return data.map((row) => ({
+    userId: row.user_id || "",
+    humanId: String(row.human_id || "").padStart(6, "0"),
+    email: row.email || "",
+    displayName: row.display_name || "",
+    cottageId: row.cottage_id || "",
+    initialBotId: row.initial_bot_id || "",
+    createdAt: row.created_at || row.updated_at || "",
+  }));
+}
+
 // 向云端校验小屋编号是否真实注册存在
 export async function lookupCottage(session, cottageId) {
   const cleanId = String(cottageId || "").trim();
