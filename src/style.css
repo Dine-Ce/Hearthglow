@@ -2836,9 +2836,9 @@ label.idNameBox > input,
 }
 .dollStage {
   position: relative;
-  flex: 0 0 42%;
-  min-height: 220px;
-  max-height: 46%;
+  flex: 0 0 50%;
+  min-height: 260px;
+  max-height: 54%;
   width: 100%;
   display: grid;
   place-items: center;

@@ -28,8 +28,7 @@ import {
   nextBotId,
   unlockHair,
   unlockEye,
-  unlockClothes,
-  unlockAccessory,
+  unlockSet,
 } from "./state.js";
 import { PhoneHome, PhoneAppShell } from "./features/Phone.jsx";
 import { MessagesApp } from "./features/Messages.jsx";
@@ -150,8 +149,7 @@ function Dress({ ctx }) {
         onChange={change}
         ownedHair={s.ownedHair || []}
         ownedEyes={s.ownedEyes || []}
-        ownedClothes={s.ownedClothes || []}
-        ownedAccessories={s.ownedAccessories || []}
+        ownedSets={s.ownedSets || []}
         coins={s.coins}
         onUnlockHair={(meta) => {
           if (s.coins < meta.price) {
@@ -169,21 +167,13 @@ function Dress({ ctx }) {
           setS((old) => unlockEye(old, meta.key));
           tell?.(`已解锁表情 · ${meta.name}（-${meta.price} 金币）`);
         }}
-        onUnlockClothes={(meta) => {
+        onUnlockSet={(meta) => {
           if (s.coins < meta.price) {
             tell?.(`解锁「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
             return;
           }
-          setS((old) => unlockClothes(old, meta.key));
-          tell?.(`已解锁衣服 · ${meta.name}（-${meta.price} 金币）`);
-        }}
-        onUnlockAccessory={(meta) => {
-          if (s.coins < meta.price) {
-            tell?.(`解锁「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
-            return;
-          }
-          setS((old) => unlockAccessory(old, meta.key));
-          tell?.(`已解锁饰品 · ${meta.name}（-${meta.price} 金币）`);
+          setS((old) => unlockSet(old, meta.key));
+          tell?.(`已解锁套装 · ${meta.name}（-${meta.price} 金币）`);
         }}
         extra={target === "bot" ? <AiDress ctx={ctx} /> : null}
         imageApi={s.imageApi}
@@ -214,21 +204,13 @@ function ShopPage({ ctx }) {
     setS((old) => unlockEye(old, meta.key));
     tell?.(`已购买表情 · ${meta.name}（-${meta.price} 金币）`);
   };
-  const onUnlockClothes = (meta) => {
+  const onUnlockSet = (meta) => {
     if (s.coins < meta.price) {
       tell?.(`购买「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
       return;
     }
-    setS((old) => unlockClothes(old, meta.key));
-    tell?.(`已购买衣服 · ${meta.name}（-${meta.price} 金币）`);
-  };
-  const onUnlockAccessory = (meta) => {
-    if (s.coins < meta.price) {
-      tell?.(`购买「${meta.name}」还需要 ${meta.price - s.coins} 金币`);
-      return;
-    }
-    setS((old) => unlockAccessory(old, meta.key));
-    tell?.(`已购买饰品 · ${meta.name}（-${meta.price} 金币）`);
+    setS((old) => unlockSet(old, meta.key));
+    tell?.(`已购买套装 · ${meta.name}（-${meta.price} 金币）`);
   };
   return (
     <main className="onboarding fullStage dressFull">
@@ -255,13 +237,11 @@ function ShopPage({ ctx }) {
         onChange={setPreviewLook}
         ownedHair={s.ownedHair || []}
         ownedEyes={s.ownedEyes || []}
-        ownedClothes={s.ownedClothes || []}
-        ownedAccessories={s.ownedAccessories || []}
+        ownedSets={s.ownedSets || []}
         coins={s.coins}
         onUnlockHair={onUnlockHair}
         onUnlockEye={onUnlockEye}
-        onUnlockClothes={onUnlockClothes}
-        onUnlockAccessory={onUnlockAccessory}
+        onUnlockSet={onUnlockSet}
       />
     </main>
   );

@@ -82,46 +82,19 @@ import eyeM8Pupil from "./assets/avatar/eyes/eye_m_8_pupil.png";
 import laceSquareFrameImg from "./assets/avatar/lace_square_frame.png";
 import catLaceImg from "./assets/decor/cat_lace.png";
 import { I } from "./art/Art.jsx";
-import { EYE_ITEMS, HAIR_ITEMS, CLOTHES_ITEMS, ACCESSORY_ITEMS, SET_ITEMS, LIB, PARTS, freshLook, isHex, generateImage } from "./state.js";
+import { EYE_ITEMS, HAIR_ITEMS, SET_ITEMS, LIB, PARTS, freshLook, isHex, generateImage } from "./state.js";
 import setCreamKnit from "./assets/avatar/sets/set_cream_knit.webp";
 import setDenimBoy from "./assets/avatar/sets/set_denim_boy.webp";
-import earSilverPair from "./assets/avatar/earrings/ear_silver_cuff_pair.webp";
-import earSilverL from "./assets/avatar/earrings/ear_silver_cuff_l.webp";
-import earSilverR from "./assets/avatar/earrings/ear_silver_cuff_r.webp";
-import earPearlPair from "./assets/avatar/earrings/ear_pearl_bow_pair.webp";
-import earPearlL from "./assets/avatar/earrings/ear_pearl_bow_l.webp";
-import earPearlR from "./assets/avatar/earrings/ear_pearl_bow_r.webp";
-import earPinkPair from "./assets/avatar/earrings/ear_pink_heart_pair.webp";
-import earPinkL from "./assets/avatar/earrings/ear_pink_heart_l.webp";
-import earPinkR from "./assets/avatar/earrings/ear_pink_heart_r.webp";
-import earCrossPair from "./assets/avatar/earrings/ear_gothic_cross_pair.webp";
-import earCrossL from "./assets/avatar/earrings/ear_gothic_cross_l.webp";
-import earCrossR from "./assets/avatar/earrings/ear_gothic_cross_r.webp";
-import earRosePair from "./assets/avatar/earrings/ear_white_rose_pair.webp";
-import earRoseL from "./assets/avatar/earrings/ear_white_rose_l.webp";
-import earRoseR from "./assets/avatar/earrings/ear_white_rose_r.webp";
-import earMoonPair from "./assets/avatar/earrings/ear_moon_star_pair.webp";
-import earMoonL from "./assets/avatar/earrings/ear_moon_star_l.webp";
-import earMoonR from "./assets/avatar/earrings/ear_moon_star_r.webp";
-import earCherryPair from "./assets/avatar/earrings/ear_cherry_pair.webp";
-import earCherryL from "./assets/avatar/earrings/ear_cherry_l.webp";
-import earCherryR from "./assets/avatar/earrings/ear_cherry_r.webp";
-import earPurplePair from "./assets/avatar/earrings/ear_purple_drop_pair.webp";
-import earPurpleL from "./assets/avatar/earrings/ear_purple_drop_l.webp";
-import earPurpleR from "./assets/avatar/earrings/ear_purple_drop_r.webp";
-import bodyHideMask from "./assets/avatar/body_hide_mask.png";
-import clothFGothic from "./assets/avatar/clothes/cloth_f_gothic.webp";
-import clothFWedding from "./assets/avatar/clothes/cloth_f_wedding.webp";
-import clothFTrench from "./assets/avatar/clothes/cloth_f_trench.webp";
-import clothFPunk from "./assets/avatar/clothes/cloth_f_punk.webp";
-import clothFShawl from "./assets/avatar/clothes/cloth_f_shawl.webp";
-import clothFBunny from "./assets/avatar/clothes/cloth_f_bunny.webp";
-import clothMSilver from "./assets/avatar/clothes/cloth_m_silver.webp";
-import clothMScarf from "./assets/avatar/clothes/cloth_m_scarf.webp";
-import clothMWhite from "./assets/avatar/clothes/cloth_m_white.webp";
-import clothMRuffle from "./assets/avatar/clothes/cloth_m_ruffle.webp";
-import clothMTank from "./assets/avatar/clothes/cloth_m_tank.webp";
-import clothMCoat from "./assets/avatar/clothes/cloth_m_coat.webp";
+import setFBrownKnit from "./assets/avatar/sets/set_f_brown_knit.webp";
+import setFLaceCurl from "./assets/avatar/sets/set_f_lace_curl.webp";
+import setFSilverBow from "./assets/avatar/sets/set_f_silver_bow.webp";
+import setFTrenchBag from "./assets/avatar/sets/set_f_trench_bag.webp";
+import setFMermaidBlue from "./assets/avatar/sets/set_f_mermaid_blue.webp";
+import setMBlackHoodie from "./assets/avatar/sets/set_m_black_hoodie.webp";
+import setMRainbowHair from "./assets/avatar/sets/set_m_rainbow_hair.webp";
+import setMWhiteTie from "./assets/avatar/sets/set_m_white_tie.webp";
+import setMCatHeadphone from "./assets/avatar/sets/set_m_cat_headphone.webp";
+import setMRedTank from "./assets/avatar/sets/set_m_red_tank.webp";
 
 // 发型素材：下标与 LIB[library].hair 的编号一一对应，null = 素体（不戴发型）
 export const HAIR_IMG_BY_LIB = {
@@ -196,46 +169,40 @@ export const HAIR_MASK_BY_LIB = {
 };
 export const HAIR_IMG = HAIR_IMG_BY_LIB.all;
 
-export const CLOTHES_IMG_BY_LIB = {
+export const SET_IMG_BY_LIB = {
   female: [
     null,
-    clothFGothic,
-    clothFWedding,
-    clothFTrench,
-    clothFPunk,
-    clothFShawl,
-    clothFBunny,
+    setCreamKnit,
+    setFSilverBow,
+    setFBrownKnit,
+    setFLaceCurl,
+    setFTrenchBag,
+    setFMermaidBlue,
   ],
   male: [
     null,
-    clothMSilver,
-    clothMScarf,
-    clothMWhite,
-    clothMRuffle,
-    clothMTank,
-    clothMCoat,
+    setDenimBoy,
+    setMBlackHoodie,
+    setMRainbowHair,
+    setMWhiteTie,
+    setMCatHeadphone,
+    setMRedTank,
   ],
   all: [
     null,
-    clothFGothic,
-    clothFWedding,
-    clothMSilver,
-    clothMScarf,
-    clothFTrench,
-    clothFPunk,
-    clothFShawl,
-    clothFBunny,
-    clothMWhite,
-    clothMRuffle,
-    clothMTank,
-    clothMCoat,
+    setCreamKnit,
+    setFSilverBow,
+    setDenimBoy,
+    setFBrownKnit,
+    setFLaceCurl,
+    setFTrenchBag,
+    setFMermaidBlue,
+    setMBlackHoodie,
+    setMRainbowHair,
+    setMWhiteTie,
+    setMCatHeadphone,
+    setMRedTank,
   ],
-};
-
-export const SET_IMG_BY_LIB = {
-  female: [null, setCreamKnit],
-  male: [null, setDenimBoy],
-  all: [null, setCreamKnit, setDenimBoy],
 };
 
 const QQ_GEN_BASE_PROMPT = "生成全身QQ人，2.5D插画风格、日韩轻厚涂、精致氛围感。乳白色背景，只生成一个QQ人。";
@@ -350,23 +317,6 @@ function autoCutoutCreamBg(src) {
     img.onerror = () => reject(new Error("读取生成图片失败"));
     img.src = src;
   });
-}
-
-const EARRING_ASSETS = {
-  silver_cuff: { pair: earSilverPair, l: earSilverL, r: earSilverR },
-  pearl_bow: { pair: earPearlPair, l: earPearlL, r: earPearlR },
-  pink_heart: { pair: earPinkPair, l: earPinkL, r: earPinkR },
-  gothic_cross: { pair: earCrossPair, l: earCrossL, r: earCrossR },
-  white_rose: { pair: earRosePair, l: earRoseL, r: earRoseR },
-  moon_star: { pair: earMoonPair, l: earMoonL, r: earMoonR },
-  cherry: { pair: earCherryPair, l: earCherryL, r: earCherryR },
-  purple_drop: { pair: earPurplePair, l: earPurpleL, r: earPurpleR },
-};
-
-function getEarringAsset(id) {
-  const meta = ACCESSORY_ITEMS[id];
-  if (!meta?.key) return null;
-  return EARRING_ASSETS[meta.key] || null;
 }
 
 const EYE_ASSETS = {
@@ -506,18 +456,6 @@ export function Avatar({ look, className = "", src = "" }) {
   const maskUrl = mask ? `url("${mask}")` : "none";
 
   const eyes = look?.parts?.eyes || {};
-  const clothesId = look?.parts?.clothes?.id || 0;
-  const cloth = !src ? (CLOTHES_IMG_BY_LIB[lib]?.[clothesId] || null) : null;
-  const hideBodyStyle = cloth
-    ? {
-        WebkitMaskImage: `url("${bodyHideMask}")`,
-        maskImage: `url("${bodyHideMask}")`,
-        WebkitMaskSize: "100% 100%",
-        maskSize: "100% 100%",
-        WebkitMaskRepeat: "no-repeat",
-        maskRepeat: "no-repeat",
-      }
-    : undefined;
   const eyeAsset = !src ? getEyeAsset(lib, eyes.id || 0) : null;
   const eyeX = Number.isFinite(eyes.x) ? eyes.x : 0;
   const eyeY = Number.isFinite(eyes.y) ? eyes.y : 0;
@@ -527,15 +465,10 @@ export function Avatar({ look, className = "", src = "" }) {
   const applyBrowDye = Boolean(eyeAsset && shouldDyeEyeColor(eyes.browColor));
   const pupilMaskUrl = eyeAsset?.pupil ? `url("${eyeAsset.pupil}")` : "none";
   const browMaskUrl = eyeAsset?.brow ? `url("${eyeAsset.brow}")` : "none";
-  const acc = look?.parts?.accessory || {};
-  const accAsset = !src ? getEarringAsset(acc.id || 0) : null;
-  const accMode = ["both", "left", "right"].includes(acc.mode) ? acc.mode : "both";
-  const accLeft = acc.left || { x: -26, y: 0, scale: 1, rotate: 0 };
-  const accRight = acc.right || { x: 26, y: 0, scale: 1, rotate: 0 };
 
   return (
     <span className={"avatar " + className} aria-hidden="true">
-      <img src={src || hair || baseImg} alt="" draggable="false" style={hideBodyStyle} />
+      <img src={src || hair || baseImg} alt="" draggable="false" />
       {applyHairDye && (
         <>
           <span
@@ -555,9 +488,6 @@ export function Avatar({ look, className = "", src = "" }) {
             }}
           />
         </>
-      )}
-      {cloth && (
-        <img className="clothLayer" src={cloth} alt="" draggable="false" />
       )}
       {eyeAsset && (
         <span
@@ -587,26 +517,6 @@ export function Avatar({ look, className = "", src = "" }) {
               }}
             />
           )}
-        </span>
-      )}
-      {accAsset && (accMode === "both" || accMode === "left") && (
-        <span
-          className="earringLayer"
-          style={{
-            transform: `translate(-50%, -50%) translate(${(Number.isFinite(accLeft.x) ? accLeft.x : -26) * 2.2}%, ${(Number.isFinite(accLeft.y) ? accLeft.y : 0) * 2.2}%) scale(${Number.isFinite(accLeft.scale) ? accLeft.scale : 1}) rotate(${Number.isFinite(accLeft.rotate) ? accLeft.rotate : 0}deg)`,
-          }}
-        >
-          <img src={accAsset.l} alt="" draggable="false" />
-        </span>
-      )}
-      {accAsset && (accMode === "both" || accMode === "right") && (
-        <span
-          className="earringLayer"
-          style={{
-            transform: `translate(-50%, -50%) translate(${(Number.isFinite(accRight.x) ? accRight.x : 26) * 2.2}%, ${(Number.isFinite(accRight.y) ? accRight.y : 0) * 2.2}%) scale(${Number.isFinite(accRight.scale) ? accRight.scale : 1}) rotate(${Number.isFinite(accRight.rotate) ? accRight.rotate : 0}deg)`,
-          }}
-        >
-          <img src={accAsset.r} alt="" draggable="false" />
         </span>
       )}
     </span>
@@ -779,13 +689,11 @@ export function Studio({
   libraryOverride = null,
   ownedHair = null,
   ownedEyes = null,
-  ownedClothes = null,
-  ownedAccessories = null,
+  ownedSets = null,
   coins = 0,
   onUnlockHair = null,
   onUnlockEye = null,
-  onUnlockClothes = null,
-  onUnlockAccessory = null,
+  onUnlockSet = null,
   onboardingOnly = false,
   shopMode = false,
   imageApi = null,
@@ -793,11 +701,8 @@ export function Studio({
   apiKey = "",
   tell = null,
 }) {
-  const [part, setPart] = useState("hair");
+  const [part, setPart] = useState("set");
   const [eyeColorTab, setEyeColorTab] = useState("pupil");
-  const [accSide, setAccSide] = useState("left");
-  const [draggingSide, setDraggingSide] = useState(null);
-  const accDragRef = useRef(null);
   const [showAllEyes, setShowAllEyes] = useState(!onboardingOnly);
   const [genPrompt, setGenPrompt] = useState("");
   const [genBusy, setGenBusy] = useState(false);
@@ -808,7 +713,6 @@ export function Studio({
   const options = LIB[activeLib][part] || [];
   const hairMeta = HAIR_ITEMS[activeLib] || [];
   const eyeMeta = EYE_ITEMS[activeLib] || [];
-  const clothesMeta = CLOTHES_ITEMS[activeLib] || [];
   const setMeta = SET_ITEMS[activeLib] || [];
   const current = look.parts[part] || { id: 0 };
   const zoomFace = FACE_PARTS.has(part);
@@ -817,20 +721,15 @@ export function Studio({
       ? hairMeta[i]
       : part === "eyes"
         ? eyeMeta[i]
-        : part === "clothes"
-          ? clothesMeta[i]
-          : part === "accessory"
-            ? ACCESSORY_ITEMS[i]
-            : part === "set"
-              ? setMeta[i]
-              : null;
+        : part === "set"
+          ? setMeta[i]
+          : null;
   const isItemOwned = (i) => {
     const meta = getItemMeta(i);
     if (!meta || !meta.price || !meta.key) return true;
     if (part === "hair") return !Array.isArray(ownedHair) || ownedHair.includes(meta.key);
     if (part === "eyes") return !Array.isArray(ownedEyes) || ownedEyes.includes(meta.key);
-    if (part === "clothes") return !Array.isArray(ownedClothes) || ownedClothes.includes(meta.key);
-    if (part === "accessory") return !Array.isArray(ownedAccessories) || ownedAccessories.includes(meta.key);
+    if (part === "set") return !Array.isArray(ownedSets) || ownedSets.includes(meta.key);
     return true;
   };
   const isItemLocked = (i) => !isItemOwned(i);
@@ -857,25 +756,16 @@ export function Studio({
         } else {
           onUnlockEye(meta);
         }
-      } else if (part === "clothes" && onUnlockClothes) {
+      } else if (part === "set" && onUnlockSet) {
         if (coins >= meta.price) {
-          onUnlockClothes(meta);
+          onUnlockSet(meta);
           onChange({
             ...displayLook,
+            customImage: "",
             parts: { ...look.parts, [part]: { ...current, id: i } },
           });
         } else {
-          onUnlockClothes(meta);
-        }
-      } else if (part === "accessory" && onUnlockAccessory) {
-        if (coins >= meta.price) {
-          onUnlockAccessory(meta);
-          onChange({
-            ...displayLook,
-            parts: { ...look.parts, [part]: { ...current, id: i } },
-          });
-        } else {
-          onUnlockAccessory(meta);
+          onUnlockSet(meta);
         }
       }
       return;
@@ -937,57 +827,6 @@ export function Studio({
       ...displayLook,
       parts: { ...look.parts, eyes: { ...current, ...patchObj } },
     });
-  const accMode = ["both", "left", "right"].includes(current.mode) ? current.mode : "both";
-  const accLeft = current.left || { x: -26, y: 0, scale: 1, rotate: 0 };
-  const accRight = current.right || { x: 26, y: 0, scale: 1, rotate: 0 };
-  const activeAccSide = accMode === "left" ? "left" : accMode === "right" ? "right" : accSide;
-  const activeAccTransform = activeAccSide === "left" ? accLeft : accRight;
-  const updateAcc = (patchObj) =>
-    onChange({
-      ...displayLook,
-      parts: { ...look.parts, accessory: { ...current, mode: accMode, left: accLeft, right: accRight, ...patchObj } },
-    });
-  const updateAccSide = (side, patchObj) => {
-    const prev = side === "left" ? accLeft : accRight;
-    updateAcc({ [side]: { ...prev, ...patchObj } });
-  };
-  const startAccDrag = (side, e) => {
-    if (!e.isPrimary) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const box = e.currentTarget.parentElement?.getBoundingClientRect();
-    if (!box || !box.width || !box.height) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const startTransform = side === "left" ? accLeft : accRight;
-    accDragRef.current = {
-      side,
-      sx: e.clientX,
-      sy: e.clientY,
-      w: box.width,
-      h: box.height,
-      bx: Number.isFinite(startTransform.x) ? startTransform.x : side === "left" ? -26 : 26,
-      by: Number.isFinite(startTransform.y) ? startTransform.y : 0,
-    };
-    setAccSide(side);
-    setDraggingSide(side);
-  };
-  const moveAccDrag = (e) => {
-    const d = accDragRef.current;
-    if (!d || !e.isPrimary) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const dxPct = ((e.clientX - d.sx) / d.w) * 100;
-    const dyPct = ((e.clientY - d.sy) / d.h) * 100;
-    const nx = Math.max(-45, Math.min(45, Math.round(d.bx + dxPct)));
-    const ny = Math.max(-45, Math.min(45, Math.round(d.by + dyPct)));
-    updateAccSide(d.side, { x: nx, y: ny });
-  };
-  const endAccDrag = (e) => {
-    if (!accDragRef.current) return;
-    e.stopPropagation();
-    accDragRef.current = null;
-    setDraggingSide(null);
-  };
   const visibleIndices = options
     .map((_, i) => i)
     .filter((i) => {
@@ -998,7 +837,7 @@ export function Studio({
       if (part === "eyes" && onboardingOnly) {
         return showAllEyes ? isItemOwned(i) : Boolean(meta?.open);
       }
-      if (part === "hair" || part === "eyes" || part === "clothes" || part === "accessory") {
+      if (part === "hair" || part === "eyes" || part === "set") {
         return isItemOwned(i);
       }
       return true;
@@ -1011,36 +850,6 @@ export function Studio({
         <SoftSparkle className="sp3" />
         <div className="stageDollWrap">
           <Avatar look={displayLook} className="stageDoll" />
-          {part === "accessory" && current.id > 0 && !shopMode && (
-            <div className="accDragOverlay">
-              {(accMode === "both" || accMode === "left") && (
-                <div
-                  className={"accDragHandle" + (activeAccSide === "left" || draggingSide === "left" ? " active" : "")}
-                  style={{
-                    transform: `translate(-50%, -50%) translate(${(Number.isFinite(accLeft.x) ? accLeft.x : -26) * 2.2}%, ${(Number.isFinite(accLeft.y) ? accLeft.y : 0) * 2.2}%)`,
-                  }}
-                  aria-label="拖动左耳饰品"
-                  onPointerDown={(e) => startAccDrag("left", e)}
-                  onPointerMove={moveAccDrag}
-                  onPointerUp={endAccDrag}
-                  onPointerCancel={endAccDrag}
-                />
-              )}
-              {(accMode === "both" || accMode === "right") && (
-                <div
-                  className={"accDragHandle" + (activeAccSide === "right" || draggingSide === "right" ? " active" : "")}
-                  style={{
-                    transform: `translate(-50%, -50%) translate(${(Number.isFinite(accRight.x) ? accRight.x : 26) * 2.2}%, ${(Number.isFinite(accRight.y) ? accRight.y : 0) * 2.2}%)`,
-                  }}
-                  aria-label="拖动右耳饰品"
-                  onPointerDown={(e) => startAccDrag("right", e)}
-                  onPointerMove={moveAccDrag}
-                  onPointerUp={endAccDrag}
-                  onPointerCancel={endAccDrag}
-                />
-              )}
-            </div>
-          )}
         </div>
         <img
           className="stageCatLace"
@@ -1221,111 +1030,6 @@ export function Studio({
               )}
             </div>
           )}
-          {part === "accessory" && current.id > 0 && !shopMode && (
-            <div className="tuneFoldWrap">
-              <button
-                type="button"
-                className={"customDollBtn" + (showTunePanel ? " on" : "")}
-                onClick={() => setShowTunePanel((v) => !v)}
-              >
-                {showTunePanel ? "收起耳饰位置调整 ▲" : "展开耳饰单双戴/拉条 ▼"}
-              </button>
-              {showTunePanel && (
-                <div className="accControlPanel">
-              <div className="accModeSeg">
-                <button
-                  type="button"
-                  className={accMode === "both" ? "on" : ""}
-                  onClick={() => updateAcc({ mode: "both" })}
-                >
-                  双戴
-                </button>
-                <button
-                  type="button"
-                  className={accMode === "left" ? "on" : ""}
-                  onClick={() => {
-                    setAccSide("left");
-                    updateAcc({ mode: "left" });
-                  }}
-                >
-                  只戴左耳
-                </button>
-                <button
-                  type="button"
-                  className={accMode === "right" ? "on" : ""}
-                  onClick={() => {
-                    setAccSide("right");
-                    updateAcc({ mode: "right" });
-                  }}
-                >
-                  只戴右耳
-                </button>
-              </div>
-              {accMode === "both" && (
-                <div className="eyeColorTabs">
-                  <button
-                    type="button"
-                    className={activeAccSide === "left" ? "on" : ""}
-                    onClick={() => setAccSide("left")}
-                  >
-                    调左耳
-                  </button>
-                  <button
-                    type="button"
-                    className={activeAccSide === "right" ? "on" : ""}
-                    onClick={() => setAccSide("right")}
-                  >
-                    调右耳
-                  </button>
-                </div>
-              )}
-              <div className="accSliders">
-                <label className="eyeSliderRow">
-                  <span>左右 <output>{Math.round(activeAccTransform.x || 0)}</output></span>
-                  <input
-                    type="range"
-                    min="-45"
-                    max="45"
-                    value={Math.round(activeAccTransform.x || 0)}
-                    onChange={(e) => updateAccSide(activeAccSide, { x: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="eyeSliderRow">
-                  <span>上下 <output>{Math.round(activeAccTransform.y || 0)}</output></span>
-                  <input
-                    type="range"
-                    min="-45"
-                    max="45"
-                    value={Math.round(activeAccTransform.y || 0)}
-                    onChange={(e) => updateAccSide(activeAccSide, { y: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="eyeSliderRow">
-                  <span>旋转 <output>{Math.round(activeAccTransform.rotate || 0)}°</output></span>
-                  <input
-                    type="range"
-                    min="-180"
-                    max="180"
-                    value={Math.round(activeAccTransform.rotate || 0)}
-                    onChange={(e) => updateAccSide(activeAccSide, { rotate: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="eyeSliderRow">
-                  <span>大小 <output>{Math.round((activeAccTransform.scale || 1) * 100)}%</output></span>
-                  <input
-                    type="range"
-                    min="0.4"
-                    max="2.0"
-                    step="0.05"
-                    value={Number.isFinite(activeAccTransform.scale) ? activeAccTransform.scale : 1}
-                    onChange={(e) => updateAccSide(activeAccSide, { scale: Number(e.target.value) })}
-                  />
-                </label>
-              </div>
-                </div>
-              )}
-            </div>
-          )}
           {part === "eyes" && onboardingOnly && (
             <div className="eyeFilterRow">
               <button
@@ -1350,21 +1054,7 @@ export function Studio({
                     onClick={() => pick(i)}
                   >
                     <span className="optionThumb">
-                      {part === "accessory" && i > 0 && ACCESSORY_ITEMS[i]?.key && EARRING_ASSETS[ACCESSORY_ITEMS[i].key]?.pair ? (
-                        <img
-                          src={EARRING_ASSETS[ACCESSORY_ITEMS[i].key].pair}
-                          alt=""
-                          draggable="false"
-                          style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                        />
-                      ) : part === "clothes" && i > 0 && CLOTHES_IMG_BY_LIB[activeLib]?.[i] ? (
-                        <img
-                          src={CLOTHES_IMG_BY_LIB[activeLib][i]}
-                          alt=""
-                          draggable="false"
-                          style={{ width: "100%", height: "100%", objectFit: "contain", transform: "scale(1.65) translateY(-16%)" }}
-                        />
-                      ) : part === "eyes" && i > 0 && getEyeAsset(activeLib, i)?.img ? (
+                      {part === "eyes" && i > 0 && getEyeAsset(activeLib, i)?.img ? (
                         <img
                           src={getEyeAsset(activeLib, i).img}
                           alt=""

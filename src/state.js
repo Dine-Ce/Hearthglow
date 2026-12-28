@@ -96,11 +96,9 @@ export const PHONE_APPS = [
   { id: "admin", name: "居民台账", desc: "仅管理员可见 · 已注册玩家 ID 与去重记录", adminOnly: true },
 ];
 export const PARTS = {
-  hair: "发型",
-  clothes: "服装",
-  eyes: "表情",
-  accessory: "饰品",
   set: "套装",
+  hair: "发型",
+  eyes: "表情",
 };
 export const HAIR_ITEMS = {
   female: [
@@ -232,21 +230,41 @@ export const SET_ITEMS = {
   female: [
     { id: 0, name: "无", price: 0 },
     { id: 1, name: "奶油针织", key: "cream_knit", price: 0 },
+    { id: 2, name: "银发蝴蝶结", key: "f_silver_bow", price: 0 },
+    { id: 3, name: "雾棕卷毛衣", key: "f_brown_knit", price: 288 },
+    { id: 4, name: "白蕾丝卷发", key: "f_lace_curl", price: 328 },
+    { id: 5, name: "卡其风衣", key: "f_trench_bag", price: 258 },
+    { id: 6, name: "深海人鱼", key: "f_mermaid_blue", price: 520 },
   ],
   male: [
     { id: 0, name: "无", price: 0 },
     { id: 1, name: "清爽牛仔", key: "denim_boy", price: 0 },
+    { id: 2, name: "白发黑帽衫", key: "m_black_hoodie", price: 288 },
+    { id: 3, name: "彩毛黑卫衣", key: "m_rainbow_hair", price: 328 },
+    { id: 4, name: "银发领带", key: "m_white_tie", price: 388 },
+    { id: 5, name: "猫耳白卫衣", key: "m_cat_headphone", price: 420 },
+    { id: 6, name: "酒红酷盖", key: "m_red_tank", price: 388 },
   ],
 };
 SET_ITEMS.all = [
   { id: 0, name: "无", price: 0 },
   { id: 1, name: "奶油针织", key: "cream_knit", price: 0 },
-  { id: 2, name: "清爽牛仔", key: "denim_boy", price: 0 },
+  { id: 2, name: "银发蝴蝶结", key: "f_silver_bow", price: 0 },
+  { id: 3, name: "清爽牛仔", key: "denim_boy", price: 0 },
+  { id: 4, name: "雾棕卷毛衣", key: "f_brown_knit", price: 288 },
+  { id: 5, name: "白蕾丝卷发", key: "f_lace_curl", price: 328 },
+  { id: 6, name: "卡其风衣", key: "f_trench_bag", price: 258 },
+  { id: 7, name: "深海人鱼", key: "f_mermaid_blue", price: 520 },
+  { id: 8, name: "白发黑帽衫", key: "m_black_hoodie", price: 288 },
+  { id: 9, name: "彩毛黑卫衣", key: "m_rainbow_hair", price: 328 },
+  { id: 10, name: "银发领带", key: "m_white_tie", price: 388 },
+  { id: 11, name: "猫耳白卫衣", key: "m_cat_headphone", price: 420 },
+  { id: 12, name: "酒红酷盖", key: "m_red_tank", price: 388 },
 ];
 export const LIB = {
-  female: { hair: HAIR_ITEMS.female.map((x) => x.name), clothes: CLOTHES_ITEMS.female.map((x) => x.name), eyes: EYE_ITEMS.female.map((x) => x.name), accessory: ACCESSORY_ITEMS.map((x) => x.name), set: SET_ITEMS.female.map((x) => x.name) },
-  male: { hair: HAIR_ITEMS.male.map((x) => x.name), clothes: CLOTHES_ITEMS.male.map((x) => x.name), eyes: EYE_ITEMS.male.map((x) => x.name), accessory: ACCESSORY_ITEMS.map((x) => x.name), set: SET_ITEMS.male.map((x) => x.name) },
-  all: { hair: HAIR_ITEMS.all.map((x) => x.name), clothes: CLOTHES_ITEMS.all.map((x) => x.name), eyes: EYE_ITEMS.all.map((x) => x.name), accessory: ACCESSORY_ITEMS.map((x) => x.name), set: SET_ITEMS.all.map((x) => x.name) },
+  female: { set: SET_ITEMS.female.map((x) => x.name), hair: HAIR_ITEMS.female.map((x) => x.name), eyes: EYE_ITEMS.female.map((x) => x.name) },
+  male: { set: SET_ITEMS.male.map((x) => x.name), hair: HAIR_ITEMS.male.map((x) => x.name), eyes: EYE_ITEMS.male.map((x) => x.name) },
+  all: { set: SET_ITEMS.all.map((x) => x.name), hair: HAIR_ITEMS.all.map((x) => x.name), eyes: EYE_ITEMS.all.map((x) => x.name) },
 };
 export const GOODS = [
   { id: "bow", name: "莓果发夹", emoji: "🎀", shop: "wear", price: 50 },
@@ -448,8 +466,7 @@ export function fresh() {
     owned: [],
     ownedHair: [],
     ownedEyes: [],
-    ownedClothes: [],
-    ownedAccessories: [],
+    ownedSets: [],
     houseStyle: "house_1",
     unlockedHouses: ["house_1"],
     housePos: { x: 50, y: 44 },
@@ -943,13 +960,9 @@ export function importSave(raw) {
   s.ownedEyes = Array.isArray(raw.ownedEyes)
     ? [...new Set(raw.ownedEyes.filter((k) => validEyeKeys.has(k)))]
     : [];
-  const validClothKeys = new Set(CLOTHES_ITEMS.all.filter((c) => c.price > 0).map((c) => c.key).filter(Boolean));
-  s.ownedClothes = Array.isArray(raw.ownedClothes)
-    ? [...new Set(raw.ownedClothes.filter((k) => validClothKeys.has(k)))]
-    : [];
-  const validAccKeys = new Set(ACCESSORY_ITEMS.filter((x) => x.price > 0).map((x) => x.key).filter(Boolean));
-  s.ownedAccessories = Array.isArray(raw.ownedAccessories)
-    ? [...new Set(raw.ownedAccessories.filter((k) => validAccKeys.has(k)))]
+  const validSetKeys = new Set(SET_ITEMS.all.filter((x) => x.price > 0).map((x) => x.key).filter(Boolean));
+  s.ownedSets = Array.isArray(raw.ownedSets)
+    ? [...new Set(raw.ownedSets.filter((k) => validSetKeys.has(k)))]
     : [];
   const validHouseIds = HOUSE_STYLES.map((h) => h.id);
   s.houseStyle = validHouseIds.includes(raw.houseStyle) ? raw.houseStyle : "house_1";
@@ -1057,32 +1070,17 @@ export function unlockEye(s, key, time = Date.now()) {
     ].slice(0, 40),
   };
 }
-export function unlockClothes(s, key, time = Date.now()) {
-  const item = CLOTHES_ITEMS.all.find((c) => c.key === key);
+export function unlockSet(s, key, time = Date.now()) {
+  const item = SET_ITEMS.all.find((x) => x.key === key);
   if (!item || !item.price) return s;
-  const owned = Array.isArray(s.ownedClothes) ? s.ownedClothes : [];
+  const owned = Array.isArray(s.ownedSets) ? s.ownedSets : [];
   if (owned.includes(key) || s.coins < item.price) return s;
   return {
     ...s,
     coins: s.coins - item.price,
-    ownedClothes: [...owned, key],
+    ownedSets: [...owned, key],
     ledger: [
-      { text: `解锁衣服 · ${item.name}`, delta: -item.price, time },
-      ...s.ledger,
-    ].slice(0, 40),
-  };
-}
-export function unlockAccessory(s, key, time = Date.now()) {
-  const item = ACCESSORY_ITEMS.find((x) => x.key === key);
-  if (!item || !item.price) return s;
-  const owned = Array.isArray(s.ownedAccessories) ? s.ownedAccessories : [];
-  if (owned.includes(key) || s.coins < item.price) return s;
-  return {
-    ...s,
-    coins: s.coins - item.price,
-    ownedAccessories: [...owned, key],
-    ledger: [
-      { text: `解锁饰品 · ${item.name}`, delta: -item.price, time },
+      { text: `解锁套装 · ${item.name}`, delta: -item.price, time },
       ...s.ledger,
     ].slice(0, 40),
   };
