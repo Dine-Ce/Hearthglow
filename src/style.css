@@ -2836,8 +2836,9 @@ label.idNameBox > input,
 }
 .dollStage {
   position: relative;
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 42%;
+  min-height: 220px;
+  max-height: 46%;
   width: 100%;
   display: grid;
   place-items: center;
@@ -2881,6 +2882,28 @@ label.idNameBox > input,
   pointer-events: none;
   z-index: 3;
   filter: drop-shadow(0 2px 4px #afa1c733);
+}
+.dollStage .stageDollWrap {
+  position: relative;
+  height: 100%;
+  max-height: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: min(80vw, 340px);
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  transform: scale(1) translateY(0);
+  transform-origin: 50% 42%;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dollStage.zoomFace .stageDollWrap {
+  transform: scale(1.62) translateY(10%);
+}
+.dollStage .stageDollWrap > .avatar,
+.dollStage .stageDollWrap > .stageDoll {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 14px #afa1c72e);
 }
 .dollStage > .avatar,
 .dollStage > .stageDoll {
@@ -2927,13 +2950,17 @@ label.idNameBox > input,
 .studioDrawer {
   position: relative;
   z-index: 3;
+  flex: 1;
+  min-height: 0;
   width: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #fcfbff;
   border-top: 1.5px solid #dcd3ea;
-  padding: 15px 18px calc(max(16px, env(safe-area-inset-bottom)));
+  padding: 12px 16px calc(max(16px, env(safe-area-inset-bottom)));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   box-shadow: 0 -8px 24px #b8a8cf22;
 }
 .studioControls {
@@ -3001,7 +3028,9 @@ label.idNameBox > input,
 }
 .avatar {
   position: relative;
-  display: inline-block;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .avatar .hairDyeLayer {
   position: absolute;
@@ -3144,6 +3173,10 @@ label.idNameBox > input,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+.tuneFoldWrap {
+  display: grid;
   gap: 8px;
 }
 .customDollBar {

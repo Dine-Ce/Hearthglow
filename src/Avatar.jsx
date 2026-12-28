@@ -802,6 +802,7 @@ export function Studio({
   const [genPrompt, setGenPrompt] = useState("");
   const [genBusy, setGenBusy] = useState(false);
   const [showGenBox, setShowGenBox] = useState(false);
+  const [showTunePanel, setShowTunePanel] = useState(false);
   const activeLib = libraryOverride && LIB[libraryOverride] ? libraryOverride : (LIB[look.library] ? look.library : "female");
   const displayLook = activeLib === look.library ? look : { ...look, library: activeLib };
   const options = LIB[activeLib][part] || [];
@@ -1008,7 +1009,7 @@ export function Studio({
         <SoftSparkle className="sp1" />
         <SoftSparkle className="sp2" />
         <SoftSparkle className="sp3" />
-        <div style={{ position: "relative", width: "100%", maxWidth: 280, display: "grid", placeItems: "center" }}>
+        <div className="stageDollWrap">
           <Avatar look={displayLook} className="stageDoll" />
           {part === "accessory" && current.id > 0 && !shopMode && (
             <div className="accDragOverlay">
@@ -1115,21 +1116,41 @@ export function Studio({
             ))}
           </div>
           {part === "hair" && current.id > 0 && !shopMode && (
-            <ColorPickerPanel
-              value={current.color || "#f4f1f0"}
-              swatches={HAIR_SWATCHES}
-              defaultHex="#f4f1f0"
-              label="发色"
-              onChange={(color) =>
-                onChange({
-                  ...displayLook,
-                  parts: { ...look.parts, hair: { ...current, color } },
-                })
-              }
-            />
+            <div className="tuneFoldWrap">
+              <button
+                type="button"
+                className={"customDollBtn" + (showTunePanel ? " on" : "")}
+                onClick={() => setShowTunePanel((v) => !v)}
+              >
+                {showTunePanel ? "收起发色染色 ▲" : "展开头发染色 ▼"}
+              </button>
+              {showTunePanel && (
+                <ColorPickerPanel
+                  value={current.color || "#f4f1f0"}
+                  swatches={HAIR_SWATCHES}
+                  defaultHex="#f4f1f0"
+                  label="发色"
+                  onChange={(color) =>
+                    onChange({
+                      ...displayLook,
+                      parts: { ...look.parts, hair: { ...current, color } },
+                    })
+                  }
+                />
+              )}
+            </div>
           )}
           {part === "eyes" && current.id > 0 && !shopMode && (
-            <div className="eyeControlPanel">
+            <div className="tuneFoldWrap">
+              <button
+                type="button"
+                className={"customDollBtn" + (showTunePanel ? " on" : "")}
+                onClick={() => setShowTunePanel((v) => !v)}
+              >
+                {showTunePanel ? "收起表情调整与染色 ▲" : "展开表情角度/染色 ▼"}
+              </button>
+              {showTunePanel && (
+                <div className="eyeControlPanel">
               <div className="eyeSliders">
                 <label className="eyeSliderRow">
                   <span>角度 <output>{Math.round(current.rotate || 0)}°</output></span>
@@ -1196,10 +1217,21 @@ export function Studio({
                   onChange={(browColor) => updateEye({ browColor })}
                 />
               )}
+                </div>
+              )}
             </div>
           )}
           {part === "accessory" && current.id > 0 && !shopMode && (
-            <div className="accControlPanel">
+            <div className="tuneFoldWrap">
+              <button
+                type="button"
+                className={"customDollBtn" + (showTunePanel ? " on" : "")}
+                onClick={() => setShowTunePanel((v) => !v)}
+              >
+                {showTunePanel ? "收起耳饰位置调整 ▲" : "展开耳饰单双戴/拉条 ▼"}
+              </button>
+              {showTunePanel && (
+                <div className="accControlPanel">
               <div className="accModeSeg">
                 <button
                   type="button"
@@ -1290,6 +1322,8 @@ export function Studio({
                   />
                 </label>
               </div>
+                </div>
+              )}
             </div>
           )}
           {part === "eyes" && onboardingOnly && (
@@ -1319,6 +1353,20 @@ export function Studio({
                       {part === "accessory" && i > 0 && ACCESSORY_ITEMS[i]?.key && EARRING_ASSETS[ACCESSORY_ITEMS[i].key]?.pair ? (
                         <img
                           src={EARRING_ASSETS[ACCESSORY_ITEMS[i].key].pair}
+                          alt=""
+                          draggable="false"
+                          style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                        />
+                      ) : part === "clothes" && i > 0 && CLOTHES_IMG_BY_LIB[activeLib]?.[i] ? (
+                        <img
+                          src={CLOTHES_IMG_BY_LIB[activeLib][i]}
+                          alt=""
+                          draggable="false"
+                          style={{ width: "100%", height: "100%", objectFit: "contain", transform: "scale(1.65) translateY(-16%)" }}
+                        />
+                      ) : part === "eyes" && i > 0 && getEyeAsset(activeLib, i)?.img ? (
+                        <img
+                          src={getEyeAsset(activeLib, i).img}
                           alt=""
                           draggable="false"
                           style={{ width: "100%", height: "100%", objectFit: "contain" }}
