@@ -347,9 +347,12 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
   const customStyle = buildThemeStyle(phoneTheme, s.phoneCustomColor || "");
   const prefs = s.phonePrefs || {
     multiBubble: true,
-    showThought: false,
+    showThought: true,
     showTokens: false,
-    showTimestamp: false,
+    showTimestamp: true,
+    showBotAvatar: true,
+    showUserAvatar: true,
+    showSenderName: true,
   };
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [customHex, setCustomHex] = useState(s.phoneCustomColor || "#c9b8e8");
@@ -507,9 +510,12 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
             <div className="hgPrefList">
               {[
                 ["multiBubble", "多气泡回复（1～5句，无末尾句号）"],
-                ["showThought", "显示思考过程（第一人称中文）"],
+                ["showThought", "显示思考摘要（第一人称中文）"],
+                ["showBotAvatar", "显示对方头像"],
+                ["showUserAvatar", "显示我的头像"],
+                ["showSenderName", "显示昵称"],
+                ["showTimestamp", "显示消息时间"],
                 ["showTokens", "显示消耗 Token"],
-                ["showTimestamp", "显示消息时间戳"],
               ].map(([key, label]) => (
                 <label key={key} className="hgPrefRow">
                   <input

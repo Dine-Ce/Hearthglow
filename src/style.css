@@ -1924,53 +1924,101 @@ body:has(dialog[open]) .app > .toast {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  border-radius: 26px;
-  padding: 14px;
+  padding: 8px 4px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 .hgEmptyTip {
   text-align: center;
   color: var(--pg-sub);
   font-size: 13px;
-  padding: 20px 10px;
+  padding: 24px 10px;
+}
+.hgMsgRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+.hgMsgRow.me {
+  justify-content: flex-end;
+}
+.hgMsgRow.bot {
+  justify-content: flex-start;
+}
+.hgMsgAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-top: 2px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(45, 34, 64, 0.08);
+}
+.hgMsgAvatar img,
+.hgMsgAvatar .avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .hgMsgGroup {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-width: 86%;
+  gap: 5px;
+  max-width: 78%;
+  min-width: 0;
 }
 .hgMsgGroup.me {
-  align-self: flex-end;
   align-items: flex-end;
 }
 .hgMsgGroup.bot {
-  align-self: flex-start;
   align-items: flex-start;
 }
 .hgThoughtBox {
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.35);
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   font-size: 12px;
   color: var(--pg-sub);
 }
 .hgThoughtBox summary {
   cursor: pointer;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+}
+.hgThoughtBox summary::-webkit-details-marker {
+  display: none;
+}
+.hgThoughtCheck {
+  color: #6f8ef6;
+  font-weight: 700;
+  font-size: 11px;
 }
 .hgThoughtBox p {
-  margin-top: 4px;
+  margin-top: 6px;
   white-space: pre-wrap;
   font-size: 12px;
+  line-height: 1.48;
+  color: var(--pg-ink);
 }
 .hgQuoteChip {
   font-size: 11px;
   color: var(--pg-sub);
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.52);
   border-left: 2.5px solid var(--pg-accent);
   padding: 3px 8px;
   border-radius: 8px;
@@ -1982,42 +2030,60 @@ body:has(dialog[open]) .app > .toast {
 .hgBubbleStack {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
   cursor: pointer;
+  max-width: 100%;
+}
+.hgBubbleStack.bot {
+  align-items: flex-start;
+}
+.hgBubbleStack.me {
+  align-items: flex-end;
 }
 .hgBubble {
-  padding: 9px 13px;
-  border-radius: 18px;
-  font-size: 13.5px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 15px;
+  border-radius: 20px;
+  font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 3px 12px rgba(36, 28, 52, 0.06);
+  color: var(--pg-ink);
 }
 .hgBubble.bot {
-  background: rgba(255, 255, 255, 0.52);
-  color: var(--pg-ink);
-  border-bottom-left-radius: 4px;
+  border-top-left-radius: 8px;
 }
 .hgBubble.me {
-  background: var(--pg-accent);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.28);
-  border-bottom-right-radius: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--pg-ink);
+  border-color: rgba(255, 255, 255, 0.96);
+  border-top-right-radius: 8px;
 }
 .hgMsgImg {
   display: block;
   max-width: 100%;
   max-height: 220px;
-  border-radius: 12px;
+  border-radius: 14px;
   margin-bottom: 6px;
   object-fit: cover;
 }
 .hgMsgMeta {
   display: flex;
-  gap: 8px;
-  font-size: 10.5px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  font-size: 11px;
   color: var(--pg-sub);
+  opacity: 0.86;
+}
+.hgMsgMeta span + span::before {
+  content: "· ";
 }
 .hgMsgMenu {
   display: flex;
@@ -2027,11 +2093,11 @@ body:has(dialog[open]) .app > .toast {
 }
 .hgMsgMenu button {
   min-height: 26px;
-  padding: 2px 9px;
+  padding: 2px 10px;
   font-size: 11.5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.95);
   color: var(--pg-ink);
 }
 .hgInlineEdit {
@@ -2041,17 +2107,22 @@ body:has(dialog[open]) .app > .toast {
   gap: 6px;
 }
 .hgInlineEdit textarea {
-  background: rgba(255, 255, 255, 0.7);
-  border-radius: 12px;
-  padding: 8px;
-  font-size: 13px;
+  background: rgba(255, 255, 255, 0.82);
+  border-radius: 14px;
+  padding: 8px 10px;
+  font-size: 13.5px;
 }
 .hgComposeBox {
-  border-radius: 24px;
-  padding: 10px 12px;
+  border-radius: 28px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 22px rgba(42, 32, 62, 0.08);
 }
 .hgQuotePreview {
   display: flex;
@@ -2060,9 +2131,9 @@ body:has(dialog[open]) .app > .toast {
   gap: 8px;
   font-size: 12px;
   color: var(--pg-sub);
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.56);
   padding: 4px 10px;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .hgQuotePreview button {
   min-height: 22px;
@@ -2076,10 +2147,11 @@ body:has(dialog[open]) .app > .toast {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 2px 6px;
 }
 .hgThumbImg {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   border-radius: 12px;
   object-fit: cover;
 }
@@ -2094,19 +2166,48 @@ body:has(dialog[open]) .app > .toast {
 .hgComposeRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+.hgComposeIconBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--pg-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.hgComposeSendBtn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: var(--pg-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.hgComposeSendBtn:disabled {
+  opacity: 0.45;
 }
 .hgComposeRow textarea {
   flex: 1;
-  min-height: 36px;
+  min-height: 34px;
   max-height: 96px;
-  background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 16px;
-  padding: 8px 12px;
-  font-size: 13.5px;
+  background: transparent;
+  border: none;
+  padding: 7px 6px;
+  font-size: 14px;
   resize: none;
   color: var(--pg-ink);
+  outline: none;
 }
 .hgModalMask {
   position: fixed;

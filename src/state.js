@@ -428,9 +428,12 @@ export function fresh() {
     phoneMaterial: "frosted",
     phonePrefs: {
       multiBubble: true,
-      showThought: false,
+      showThought: true,
       showTokens: false,
-      showTimestamp: false,
+      showTimestamp: true,
+      showBotAvatar: true,
+      showUserAvatar: true,
+      showSenderName: true,
     },
     mood: { title: "", detail: "", version: 0, seenByBotIds: [] },
     contacts: [],
@@ -674,9 +677,12 @@ export function importSave(raw) {
   const pp = obj(raw.phonePrefs);
   s.phonePrefs = {
     multiBubble: pp.multiBubble !== false,
-    showThought: pp.showThought === true,
+    showThought: pp.showThought !== false,
     showTokens: pp.showTokens === true,
-    showTimestamp: pp.showTimestamp === true,
+    showTimestamp: pp.showTimestamp !== false,
+    showBotAvatar: pp.showBotAvatar !== false,
+    showUserAvatar: pp.showUserAvatar !== false,
+    showSenderName: pp.showSenderName !== false,
   };
   const md = obj(raw.mood);
   s.mood = {

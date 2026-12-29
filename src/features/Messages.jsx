@@ -302,9 +302,12 @@ export function MessagesApp({ ctx, onBack }) {
   const customStyle = buildThemeStyle(phoneTheme, s.phoneCustomColor || "");
   const prefs = s.phonePrefs || {
     multiBubble: true,
-    showThought: false,
+    showThought: true,
     showTokens: false,
-    showTimestamp: false,
+    showTimestamp: true,
+    showBotAvatar: true,
+    showUserAvatar: true,
+    showSenderName: true,
   };
 
   // tab: list | contacts | moments
@@ -1070,29 +1073,13 @@ export function MessagesApp({ ctx, onBack }) {
               >
                 {compressing ? "压缩中…" : "压缩上下文"}
               </button>
-              <div className="hgModMiniBtns">
-                <button
-                  type="button"
-                  className="hgGlassBtn hgMiniChatBtn"
-                  onClick={() => {
-                    setActiveContactId(c.id);
-                    setView("contactChat");
-                  }}
-                >
-                  聊天
-                </button>
-                <button
-                  type="button"
-                  className="hgMiniDelBtn"
-                  style={{ color: "#d94b4b", borderColor: "#e58282" }}
-                  onClick={() => {
-                    patch({ contacts: (s.contacts || []).filter((x) => x.id !== c.id) });
-                    tell?.(`已将 ${c.name} 从通讯录删除`);
-                  }}
-                >
-                  删除
-                </button>
-              </div>
+              <button
+                type="button"
+                className="hgGlassBtn"
+                onClick={() => setShowCardModal(true)}
+              >
+                角色卡
+              </button>
               <button
                 type="button"
                 className="hgGlassBtn"
@@ -1111,145 +1098,166 @@ export function MessagesApp({ ctx, onBack }) {
           </details>
         )}
 
-        <section className="hgGlassCard hgMsgStream" aria-live="polite">
+        <section className="hgMsgStream" aria-live="polite">
           {!a.messages.length && (
             <div className="hgEmptyTip">给 {a.name || "小机"} 发第一句话吧</div>
           )}
           {a.messages.map((m, idx) => {
             const isUser = m.role === "user";
-            const bubbles =
-              !isUser && prefs.multiBubble !== false
-                ? splitBubbles(m.content)
-                : [m.content];
+            const showAvatar = isUser ? prefs.showUserAvatar !== false : prefs.showBotAvatar !== false;
             const isSelected = selectedIdx === idx;
+            const showMeta = (prefs.showTimestamp !== false && m.time) || (prefs.showSenderName !== false) || (prefs.showTokens && typeof m.tokens === "number");
             return (
               <div
                 key={m.id || idx}
-                className={"hgMsgGroup " + (isUser ? "me" : "bot")}
+                className={"hgMsgRow " + (isUser ? "me" : "bot")}
               >
-                {!isUser && prefs.showThought && m.thought && (
-                  <details className="hgThoughtBox">
-                    <summary>思考过程</summary>
-                    <p>{m.thought}</p>
-                  </details>
+                {!isUser && showAvatar && (
+                  <span className="hgMsgAvatar" aria-hidden="true">
+                    {a.avatar ? (
+                      <img src={a.avatar} alt="" />
+                    ) : (
+                      <Avatar look={a.look} />
+                    )}
+                  </span>
                 )}
-                {m.quote?.content && (
-                  <div className="hgQuoteChip">引用：{m.quote.content}</div>
-                )}
-                {editingIdx === idx ? (
-                  <div className="hgInlineEdit">
-                    <textarea
-                      rows={3}
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                    />
-                    <div className="hgMoodActions">
-                      <button
-                        type="button"
-                        className="hgGlassBtn"
-                        onClick={() => setEditingIdx(null)}
-                      >
-                        取消
+                <div className={"hgMsgGroup " + (isUser ? "me" : "bot")}>
+                  {!isUser && prefs.showThought !== false && m.thought && (
+                    <details className="hgThoughtBox">
+                      <summary>
+                        <span className="hgThoughtCheck">✓</span>
+                        <span>思考摘要</span>
+                      </summary>
+                      <p>{m.thought}</p>
+                    </details>
+                  )}
+                  {m.quote?.content && (
+                    <div className="hgQuoteChip">引用：{m.quote.content}</div>
+                  )}
+                  {editingIdx === idx ? (
+                    <div className="hgInlineEdit">
+                      <textarea
+                        rows={3}
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                      />
+                      <div className="hgMoodActions">
+                        <button
+                          type="button"
+                          className="hgGlassBtn"
+                          onClick={() => setEditingIdx(null)}
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          className="hgGlassBtn on"
+                          onClick={() => saveEdit(idx)}
+                        >
+                          保存修改
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={"hgBubbleStack " + (isUser ? "me" : "bot")}
+                      onClick={() => setSelectedIdx(isSelected ? null : idx)}
+                    >
+                      {isUser ? (
+                        <div className="hgBubble me">
+                          {m.image && (
+                            <img src={m.image} alt="附图" className="hgMsgImg" />
+                          )}
+                          <span>{m.content}</span>
+                        </div>
+                      ) : (
+                        extractHtmlBlocks(m.content).flatMap((blk, bi) => {
+                          if (blk.kind === "html") {
+                            return [
+                              <HtmlArtCard
+                                key={`h-${bi}`}
+                                lang={blk.lang}
+                                code={blk.code}
+                                html={blk.html}
+                              />,
+                            ];
+                          }
+                          const lines = prefs.multiBubble !== false ? splitBubbles(blk.content) : [blk.content];
+                          return lines.map((line, li) => (
+                            <div key={`t-${bi}-${li}`} className="hgBubble bot">
+                              {m.image && bi === 0 && li === 0 && (
+                                <img src={m.image} alt="生成图" className="hgMsgImg" />
+                              )}
+                              <span>{line}</span>
+                            </div>
+                          ));
+                        })
+                      )}
+                      {!isUser && m.image && !extractHtmlBlocks(m.content).some((b) => b.kind === "text") && (
+                        <div className="hgBubble bot">
+                          <img src={m.image} alt="生成图" className="hgMsgImg" />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {showMeta && (
+                    <div className="hgMsgMeta">
+                      {prefs.showSenderName !== false && !isUser && <span>{a.name || "小机"}</span>}
+                      {prefs.showTimestamp !== false && m.time && <span>{formatShortTime(m.time)}</span>}
+                      {prefs.showTokens && typeof m.tokens === "number" && (
+                        <span>{m.tokens} tok</span>
+                      )}
+                    </div>
+                  )}
+                  {isSelected && editingIdx !== idx && (
+                    <div className="hgMsgMenu">
+                      <button type="button" onClick={() => setQuote({ id: m.id || "", role: m.role, content: m.content.slice(0, 120) }) || setSelectedIdx(null)}>
+                        引用
+                      </button>
+                      <button type="button" onClick={() => handleCopy(m)}>
+                        复制
                       </button>
                       <button
                         type="button"
-                        className="hgGlassBtn on"
-                        onClick={() => saveEdit(idx)}
+                        onClick={() => {
+                          setEditingIdx(idx);
+                          setEditText(m.content);
+                        }}
                       >
-                        保存修改
+                        编辑
+                      </button>
+                      {isUser ? (
+                        <button type="button" onClick={() => handleResend(idx)}>
+                          删除重发
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => handleReroll(idx)}>
+                          重刷
+                        </button>
+                      )}
+                      <button type="button" onClick={() => handleDelete(idx)}>
+                        删除
                       </button>
                     </div>
-                  </div>
-                ) : (
-                  <div
-                    className="hgBubbleStack"
-                    onClick={() => setSelectedIdx(isSelected ? null : idx)}
-                  >
-                    {isUser ? (
-                      <div className="hgBubble me">
-                        {m.image && (
-                          <img src={m.image} alt="附图" className="hgMsgImg" />
-                        )}
-                        <span>{m.content}</span>
-                      </div>
+                  )}
+                </div>
+                {isUser && showAvatar && (
+                  <span className="hgMsgAvatar me" aria-hidden="true">
+                    {s.human?.avatar ? (
+                      <img src={s.human.avatar} alt="" />
                     ) : (
-                      extractHtmlBlocks(m.content).flatMap((blk, bi) => {
-                        if (blk.kind === "html") {
-                          return [
-                            <HtmlArtCard
-                              key={`h-${bi}`}
-                              lang={blk.lang}
-                              code={blk.code}
-                              html={blk.html}
-                            />,
-                          ];
-                        }
-                        const lines = prefs.multiBubble !== false ? splitBubbles(blk.content) : [blk.content];
-                        return lines.map((line, li) => (
-                          <div key={`t-${bi}-${li}`} className="hgBubble bot">
-                            {m.image && bi === 0 && li === 0 && (
-                              <img src={m.image} alt="生成图" className="hgMsgImg" />
-                            )}
-                            <span>{line}</span>
-                          </div>
-                        ));
-                      })
+                      <Avatar look={s.human?.look} />
                     )}
-                    {!isUser && m.image && !extractHtmlBlocks(m.content).some((b) => b.kind === "text") && (
-                      <div className="hgBubble bot">
-                        <img src={m.image} alt="生成图" className="hgMsgImg" />
-                      </div>
-                    )}
-                  </div>
-                )}
-                {(prefs.showTimestamp || prefs.showTokens) && (
-                  <div className="hgMsgMeta">
-                    {prefs.showTimestamp && m.time && <span>{formatShortTime(m.time)}</span>}
-                    {prefs.showTokens && typeof m.tokens === "number" && (
-                      <span>{m.tokens} tok</span>
-                    )}
-                  </div>
-                )}
-                {isSelected && editingIdx !== idx && (
-                  <div className="hgMsgMenu">
-                    <button type="button" onClick={() => setQuote({ id: m.id || "", role: m.role, content: m.content.slice(0, 120) }) || setSelectedIdx(null)}>
-                      引用
-                    </button>
-                    <button type="button" onClick={() => handleCopy(m)}>
-                      复制
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingIdx(idx);
-                        setEditText(m.content);
-                      }}
-                    >
-                      编辑
-                    </button>
-                    {isUser ? (
-                      <button type="button" onClick={() => handleResend(idx)}>
-                        删除重发
-                      </button>
-                    ) : (
-                      <button type="button" onClick={() => handleReroll(idx)}>
-                        重刷
-                      </button>
-                    )}
-                    <button type="button" onClick={() => handleDelete(idx)}>
-                      删除
-                    </button>
-                  </div>
+                  </span>
                 )}
               </div>
             );
-          })
-          }
+          })}
           {waiting && <div className="hgEmptyTip">{a.name || "小机"} 正在打字…</div>}
           <div ref={endRef} />
         </section>
 
-        <form className="hgGlassCard hgComposeBox" onSubmit={handleSend}>
+        <form className="hgComposeBox" onSubmit={handleSend}>
           {quote && (
             <div className="hgQuotePreview">
               <span>引用：{quote.content}</span>
@@ -1263,30 +1271,30 @@ export function MessagesApp({ ctx, onBack }) {
             </div>
           )}
           <div className="hgComposeRow">
-            <label className="hgGlassBtn hgIconOnly hgImgPickBtn" title="上传图片">
+            <label className="hgComposeIconBtn hgImgPickBtn" title="上传图片">
               <span>＋</span>
               <input type="file" accept="image/*" onChange={handlePickChatImg} />
             </label>
-            <button
-              type="button"
-              className="hgGlassBtn hgIconOnly"
-              title="用输入框描述直接生图"
-              disabled={drawingInChat || waiting || !text.trim()}
-              onClick={handleChatDraw}
-            >
-              <span style={{ fontSize: 13 }}>{drawingInChat ? "…" : "画"}</span>
-            </button>
             <textarea
               rows={1}
               maxLength={4000}
-              placeholder="说点什么…"
+              placeholder="说点什么"
               value={text}
               disabled={waiting}
               onChange={(e) => setText(e.target.value)}
             />
             <button
               type="button"
-              className="hgGlassBtn hgMiniChatBtn"
+              className="hgComposeIconBtn"
+              title="用输入框描述直接生图"
+              disabled={drawingInChat || waiting || !text.trim()}
+              onClick={handleChatDraw}
+            >
+              <span style={{ fontSize: 13 }}>{drawingInChat ? "…" : "画"}</span>
+            </button>
+            <button
+              type="button"
+              className="hgComposeSendBtn"
               disabled={waiting || (!text.trim() && !pendingImg)}
               onClick={handleSend}
             >
