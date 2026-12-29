@@ -645,8 +645,16 @@ export function importSave(raw) {
               role: m.role,
               content: str(m.content, 12000),
               time: Number.isFinite(m.time) ? m.time : Date.now(),
+              ...(typeof m.image === "string" && m.image.startsWith("data:image/") && m.image.length < 450000 ? { image: m.image } : {}),
+              ...(m.quote && typeof m.quote === "object" && typeof m.quote.content === "string"
+                ? { quote: { id: str(m.quote.id, 40), role: ["user", "assistant"].includes(m.quote.role) ? m.quote.role : "user", content: str(m.quote.content, 240) } }
+                : {}),
               ...(typeof m.thought === "string" && m.thought ? { thought: str(m.thought, 8000) } : {}),
-              ...(Array.isArray(m.toolCalls) ? { toolCalls: m.toolCalls.slice(0, 12) } : {}),
+              ...(Array.isArray(m.toolCalls)
+                ? { toolCalls: m.toolCalls.filter((t) => t && typeof t.name === "string").slice(0, 12).map((t) => ({ name: str(t.name, 40), detail: str(t.detail, 400), ok: t.ok !== false })) }
+                : {}),
+              ...(typeof m.tokens === "number" && Number.isFinite(m.tokens) ? { tokens: m.tokens } : {}),
+              ...(typeof m.model === "string" && m.model ? { model: str(m.model, 150) } : {}),
             })),
         })),
       look: safeLook(a.look, "male"),
@@ -1398,6 +1406,33 @@ export function describeLook(look, label = "角色") {
   }
   return `${label}[${lib === "male" ? "男" : lib === "all" ? "全" : "女"}模]: ${items.join("、") || "默认素体"}`;
 }
+export function restoreConversationWindow(assistant, target, time = Date.now()) {
+  if (!assistant || !target || !Array.isArray(target.messages)) {
+    throw new Error("历史窗口数据不完整");
+  }
+  const currentMessages = Array.isArray(assistant.messages) ? assistant.messages : [];
+  const hasCurrent = currentMessages.length > 0 || Boolean(assistant.contextSummary);
+  const firstUser = currentMessages.find((m) => m.role === "user")?.content || "当前对话";
+  const currentSnapshot = hasCurrent
+    ? {
+        id: `win_${time.toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+        title: String(firstUser).slice(0, 18),
+        time,
+        contextSummary: assistant.contextSummary || "",
+        messages: currentMessages.slice(-200),
+      }
+    : null;
+  const sessions = [
+    ...(currentSnapshot ? [currentSnapshot] : []),
+    ...(assistant.sessions || []).filter((x) => x.id !== target.id),
+  ].slice(0, 20);
+  return {
+    sessions,
+    messages: target.messages.slice(-200),
+    contextSummary: target.contextSummary || "",
+  };
+}
+
 export async function complete(api, key, messages, opts = {}) {
   const model = (opts.model || api.model || "").trim();
   if (!key.trim() || !model)
@@ -1409,7 +1444,6 @@ export async function complete(api, key, messages, opts = {}) {
   const wantStream = typeof opts.onChunk === "function";
   if (wantStream) {
     body.stream = true;
-    body.stream_options = { include_usage: true };
   }
   let res;
   try {
@@ -1439,36 +1473,45 @@ export async function complete(api, key, messages, opts = {}) {
     let content = "";
     let thought = "";
     let tokens = null;
+    const consumeFrame = (frame) => {
+      const payload = frame
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trimStart())
+        .join("\n")
+        .trim();
+      if (!payload || payload === "[DONE]") return;
+      try {
+        const json = JSON.parse(payload);
+        if (typeof json.usage?.total_tokens === "number") tokens = json.usage.total_tokens;
+        const delta = json.choices?.[0]?.delta || {};
+        let changed = false;
+        if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
+          thought += delta.reasoning_content;
+          changed = true;
+        } else if (typeof delta.reasoning === "string" && delta.reasoning) {
+          thought += delta.reasoning;
+          changed = true;
+        }
+        if (typeof delta.content === "string" && delta.content) {
+          content += delta.content;
+          changed = true;
+        }
+        if (changed) opts.onChunk({ content, thought });
+      } catch {
+        // ignore malformed SSE event
+      }
+    };
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       buf += decoder.decode(value, { stream: true });
-      const lines = buf.split(/\r?\n/);
-      buf = lines.pop() || "";
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line.startsWith("data:")) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        try {
-          const json = JSON.parse(payload);
-          if (typeof json.usage?.total_tokens === "number") tokens = json.usage.total_tokens;
-          const delta = json.choices?.[0]?.delta || {};
-          let changed = false;
-          if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
-            thought += delta.reasoning_content;
-            changed = true;
-          }
-          if (typeof delta.content === "string" && delta.content) {
-            content += delta.content;
-            changed = true;
-          }
-          if (changed) opts.onChunk({ content, thought });
-        } catch {
-          // ignore malformed SSE chunk
-        }
-      }
+      const frames = buf.split(/\r?\n\r?\n/);
+      buf = frames.pop() || "";
+      for (const frame of frames) consumeFrame(frame);
     }
+    buf += decoder.decode();
+    if (buf.trim()) consumeFrame(buf);
     if (!content.trim() && !thought.trim()) throw new Error("API 没有返回文字");
     if (opts.raw) return { content, thought, tokens, model };
     return content;

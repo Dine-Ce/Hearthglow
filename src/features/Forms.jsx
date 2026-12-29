@@ -126,8 +126,25 @@ export function MemoryFields({ value, onChange }) {
     </div>
   );
 }
-export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false }) {
-  const { s, patch, tell } = ctx;
+export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false, targetBotId = ctx.a?.id }) {
+  const { s, patch, tell, setS } = ctx;
+  const targetBot = (s.assistants || []).find((bot) => bot.id === targetBotId) || null;
+  const targetName = targetBot?.name || "当前角色卡";
+  const currentMemory = targetBot?.memory || { persona: "", memory: "", summary: "" };
+
+  function saveImport(nextMemory) {
+    if (targetBot && setS) {
+      setS((current) => ({
+        ...current,
+        assistants: current.assistants.map((bot) =>
+          bot.id === targetBot.id ? { ...bot, memory: nextMemory } : bot,
+        ),
+      }));
+    } else {
+      patch({ memory: nextMemory });
+    }
+  }
+
   async function load(e) {
     const f = e.target.files[0];
     e.target.value = "";
@@ -158,8 +175,8 @@ export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false
           )}
           <p>
             {askMerge
-              ? "导入预览 · 可先修改，下面选「覆盖」或「去重增加」。"
-              : "导入预览 · 只保留识别到的部分，每栏最多 5 万字，可修改。确认会替换当前三栏。"}
+              ? `导入预览 · 将写入「${targetName}」的独立记忆，可选覆盖或去重增加。`
+              : `导入预览 · 只保留识别到的部分，将写入「${targetName}」的独立记忆，可修改后确认。`}
           </p>
           <MemoryFields
             value={preview.result}
@@ -171,9 +188,9 @@ export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false
               <>
                 <button
                   onClick={() => {
-                    patch({ memory: preview.result });
+                    saveImport(preview.result);
                     setPreview(null);
-                    tell("已覆盖当前记忆");
+                    tell(`已覆盖「${targetName}」的独立记忆`);
                     after?.();
                   }}
                 >
@@ -182,9 +199,9 @@ export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false
                 <button
                   className="primary grow"
                   onClick={() => {
-                    patch({ memory: mergeMemory(s.memory, preview.result) });
+                    saveImport(mergeMemory(currentMemory, preview.result));
                     setPreview(null);
-                    tell("已去重增加新记忆");
+                    tell(`已去重增加「${targetName}」的独立记忆`);
                     after?.();
                   }}
                 >
@@ -195,9 +212,9 @@ export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false
               <button
                 className="primary grow"
                 onClick={() => {
-                  patch({ memory: preview.result });
+                  saveImport(preview.result);
                   setPreview(null);
-                  tell("记忆已装进小镇");
+                  tell(`记忆已装进「${targetName}」角色卡`);
                   after?.();
                 }}
               >
@@ -208,9 +225,9 @@ export function MemoryImport({ ctx, preview, setPreview, after, askMerge = false
         </>
       ) : (
         <small>
-          {Object.values(s.memory).some(Boolean)
-            ? "已有记忆 · 可在设置或小手机里继续导入"
-            : "自定义格式需要手动校对，不读取整个备份包"}
+          {Object.values(currentMemory).some(Boolean)
+            ? `「${targetName}」已有独立记忆 · 可在角色卡里继续编辑`
+            : `选择文件后会导入到「${targetName}」，不会写进其他角色卡`}
         </small>
       )}
     </div>

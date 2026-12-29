@@ -12,6 +12,7 @@ import {
   freshLook,
   nextBotId,
   nextCottageId,
+  restoreConversationWindow,
 } from "../state.js";
 import { Companion, Api, MemoryFields } from "./Forms.jsx";
 import { lookupIdentity } from "../supabase.js";
@@ -252,11 +253,7 @@ function buildSystemPrompt(s, a, includeMood) {
       .join("\n");
     if (entriesText) blocks.push(`【世界书：${wb.name}】\n${entriesText}`);
   }
-  const mcpList = (s.mcpServers || []).filter((m) => m.enabled !== false);
-  const selectedMcpIds = Array.isArray(a.mcpIds) ? a.mcpIds : [];
-  const activeMcps = selectedMcpIds.length
-    ? mcpList.filter((m) => selectedMcpIds.includes(m.id))
-    : [];
+  const activeMcps = (s.mcpServers || []).filter((m) => m.enabled !== false && (a.mcpIds || []).includes(m.id));
   if (activeMcps.length) {
     blocks.push(`【本角色已挂载 MCP】\n${activeMcps.map((m) => `- ${m.name}`).join("\n")}`);
   }
@@ -802,7 +799,7 @@ export function MessagesApp({ ctx, onBack }) {
     }
 
     let generatedImg = "";
-    if (parsed.imagePrompt) {
+    if (parsed.imagePrompt && te.imageGen !== false) {
       try {
         generatedImg = await generateImage(
           s.imageApi,
@@ -954,13 +951,14 @@ export function MessagesApp({ ctx, onBack }) {
 
   function restoreSession(sess) {
     if (!sess || waiting) return;
-    editA({
-      messages: sess.messages || [],
-      contextSummary: sess.contextSummary || "",
-      sessions: (a.sessions || []).filter((x) => x.id !== sess.id),
-    });
-    setShowPlusMenu(false);
-    tell?.("已切回该历史窗口");
+    try {
+      const restored = restoreConversationWindow(a, sess);
+      editA(restored);
+      setShowPlusMenu(false);
+      tell?.("已切回历史窗口，当前窗口已自动存档");
+    } catch (err) {
+      tell?.(err.message || "切换历史窗口失败");
+    }
   }
 
   function toggleBotWorldBook(wbId) {
@@ -978,19 +976,6 @@ export function MessagesApp({ ctx, onBack }) {
   function toggleBotTool(key) {
     const cur = getBotTools(s, a);
     editA({ toolsEnabled: { ...cur, [key]: cur[key] === false } });
-  }
-
-  function addMcpServer(e) {
-    e.preventDefault();
-    const name = newMcpName.trim();
-    const url = newMcpUrl.trim();
-    if (!name) return tell?.("请输入 MCP 名称");
-    const server = { id: makeId("mcp"), name: name.slice(0, 32), url, enabled: true };
-    patch({ mcpServers: [...(s.mcpServers || []), server] });
-    editA({ mcpIds: [...(a.mcpIds || []), server.id] });
-    setNewMcpName("");
-    setNewMcpUrl("");
-    tell?.(`已添加并启用 MCP：${server.name}`);
   }
 
   async function handleResend(idx) {
@@ -1577,11 +1562,9 @@ export function MessagesApp({ ctx, onBack }) {
                 )}
                 {streamingMsg?.content ? (
                   <div className="hgBubbleStack bot">
-                    {(prefs.multiBubble !== false ? splitBubbles(streamingMsg.content) : [streamingMsg.content]).map((line, li) => (
-                      <div key={`st-${li}`} className="hgBubble bot">
-                        <span>{line}</span>
-                      </div>
-                    ))}
+                    <div className="hgBubble bot">
+                      <span>{streamingMsg.content}</span>
+                    </div>
                   </div>
                 ) : (
                   <div className="hgBubble bot hgTypingBubble" aria-label="正在回复">

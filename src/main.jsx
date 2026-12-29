@@ -479,7 +479,8 @@ function Chat({ ctx }) {
   const [phoneView, setPhoneView] = useState(() => phoneViewJump || "home"); // home | messages | app id
   const [tab, T] = useState("talk"),
     [text, X] = useState(""),
-    [waiting, W] = useState(false);
+    [waiting, W] = useState(false),
+    [streamingText, setStreamingText] = useState("");
   const end = useRef(null);
   useEffect(() => {
     if (phoneViewJump) {
@@ -501,7 +502,7 @@ function Chat({ ctx }) {
   }, [phoneView]);
   useEffect(
     () => end.current?.scrollIntoView({ block: "nearest" }),
-    [a.messages, waiting],
+    [a.messages, waiting, streamingText],
   );
   function slot() {
     if (s.assistants.length >= 8) return tell("原型最多 8 个小机");
@@ -519,8 +520,22 @@ function Chat({ ctx }) {
           cottageId,
           botId,
           name: "",
+          gender: "",
+          avatar: "",
           prompt: "",
+          tone: "",
+          appearance: "",
+          extraPrompt: "",
           lastChat: "",
+          model: "",
+          reasoningEffort: "default",
+          contextSummary: "",
+          memory: { persona: "", memory: "", summary: "" },
+          worldbook: "",
+          worldBookIds: [],
+          mcpIds: [],
+          toolsEnabled: null,
+          sessions: [],
           look: freshLook("male"),
           messages: [],
         },
@@ -532,41 +547,71 @@ function Chat({ ctx }) {
     e.preventDefault();
     const message = text.trim();
     if (!message || waiting) return;
-    if (!s.api.url || !s.api.model || !secret.trim()) {
+    const model = a.model || s.defaultModels?.chat || s.api.model;
+    if (!s.api.url || !model || !secret.trim()) {
       tell("离线模式：先到「接口」填聊天模型和 Key");
       T("api");
       return;
     }
     const outgoing = { role: "user", content: message };
     W(true);
+    setStreamingText("");
     try {
+      const ownMemories = s.memoryEnabled !== false
+        ? (s.memories || []).filter((m) => m.botId === a.id).map((m) => m.content)
+        : [];
       const system = [
         a.prompt,
+        a.tone ? `【说话语气】\n${a.tone}` : "",
+        a.appearance ? `【外貌设定】\n${a.appearance}` : "",
+        a.extraPrompt,
         a.lastChat ? `最近一次聊天记录/摘要：\n${a.lastChat}` : "",
-        s.memory.persona,
-        s.memory.memory,
-        s.memory.summary,
-        s.worldbook,
+        a.contextSummary ? `【早前对话压缩摘要】\n${a.contextSummary}` : "",
+        a.memory?.persona,
+        a.memory?.memory,
+        a.memory?.summary,
+        ownMemories.length ? `【专属长期记忆】\n${ownMemories.join("\n")}` : "",
+        a.worldbook,
       ]
         .filter(Boolean)
         .join("\n\n")
         .slice(0, 24000);
-      const content = await complete(s.api, secret, [
-        ...(system ? [{ role: "system", content: system }] : []),
-        ...a.messages.slice(-30),
-        outgoing,
-      ]);
+      const model = a.model || s.defaultModels?.chat || s.api.model;
+      const result = await complete(
+        s.api,
+        secret,
+        [
+          ...(system ? [{ role: "system", content: system }] : []),
+          ...a.messages.slice(-30),
+          outgoing,
+        ],
+        {
+          raw: true,
+          model,
+          reasoningEffort: a.reasoningEffort || "default",
+          onChunk: (chunk) => setStreamingText(chunk.content || ""),
+        },
+      );
+      const content = result.content || "";
       editA({
         messages: [
           ...a.messages,
           outgoing,
-          { role: "assistant", content: content.slice(0, 12000) },
+          {
+            role: "assistant",
+            content: content.slice(0, 12000),
+            time: Date.now(),
+            ...(result.thought ? { thought: result.thought } : {}),
+            ...(typeof result.tokens === "number" ? { tokens: result.tokens } : {}),
+            ...(result.model ? { model: result.model } : {}),
+          },
         ].slice(-200),
       });
       X("");
     } catch (e) {
       tell(e.message);
     } finally {
+      setStreamingText("");
       W(false);
     }
   }
@@ -661,7 +706,11 @@ function Chat({ ctx }) {
                 {m.content}
               </div>
             ))}
-            {waiting && <small>对方正在写字…</small>}
+            {waiting && (
+              <div className="message assistant" aria-label="正在回复">
+                {streamingText || "···"}
+              </div>
+            )}
             <div ref={end} />
           </div>
           <form className="compose row" onSubmit={send}>
@@ -695,16 +744,16 @@ function Chat({ ctx }) {
                 导入旧记忆
               </button>
               <MemoryFields
-                value={s.memory}
-                onChange={(memory) => patch({ memory })}
+                value={a.memory || { persona: "", memory: "", summary: "" }}
+                onChange={(memory) => editA({ memory })}
               />
               <label>
                 世界书
                 <textarea
                   rows={5}
-                  value={s.worldbook}
+                  value={a.worldbook || ""}
                   maxLength={50000}
-                  onChange={(e) => patch({ worldbook: e.target.value })}
+                  onChange={(e) => editA({ worldbook: e.target.value })}
                 />
               </label>
               <label>
@@ -1118,6 +1167,7 @@ function App() {
     memoryImport: (
       <MemoryImport
         ctx={ctx}
+        targetBotId={ctx.a?.id}
         preview={preview}
         setPreview={setPreview}
         askMerge
