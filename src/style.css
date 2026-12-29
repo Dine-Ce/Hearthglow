@@ -1857,6 +1857,192 @@ body:has(dialog[open]) .app > .toast {
 .hgChatHeadMeta b {
   font-size: 14.5px;
   color: var(--pg-ink);
+  white-space: nowrap;
+}
+.hgHeadNameWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.hgHeadModelPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 10.5px;
+  color: var(--pg-sub);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hgEffortTag {
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(140, 120, 200, 0.14);
+  color: var(--pg-accent);
+  font-weight: 600;
+}
+.hgNewWinBtn {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.hgToolCallList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+.hgToolCallBox {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  font-size: 11.5px;
+  color: var(--pg-sub);
+}
+.hgToolCallBox.err {
+  color: #c84b4b;
+  border-color: rgba(220, 100, 100, 0.4);
+}
+.hgToolCallBox summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  list-style: none;
+  font-weight: 600;
+}
+.hgToolCallBox summary::-webkit-details-marker {
+  display: none;
+}
+.hgToolCallBox p {
+  margin-top: 4px;
+  font-size: 11px;
+  white-space: pre-wrap;
+  color: var(--pg-ink);
+}
+.hgTypingBubble {
+  padding: 12px 16px;
+}
+.hgTypingDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 10px;
+}
+.hgTypingDots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pg-sub);
+  opacity: 0.45;
+  animation: hgDotBounce 1.2s infinite ease-in-out;
+}
+.hgTypingDots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.hgTypingDots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes hgDotBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 0.95;
+  }
+}
+.hgPlusSheet {
+  border-radius: 24px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 44dvh;
+  overflow-y: auto;
+}
+.hgPlusActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.hgPlusActions .hgGlassBtn {
+  min-height: 36px;
+  font-size: 12px;
+  padding: 4px 6px;
+  justify-content: center;
+}
+.hgPlusTabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.38);
+  border-radius: 14px;
+  padding: 3px;
+}
+.hgPlusTabs .hgMsgTabBtn {
+  min-height: 30px;
+  font-size: 12px;
+}
+.hgPlusList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hgPlusToolsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.hgPlusEmpty {
+  font-size: 12px;
+  color: var(--pg-sub);
+  padding: 6px 2px;
+}
+.hgPlusMcpForm {
+  display: flex;
+  gap: 5px;
+}
+.hgPlusMcpForm input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 10px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.hgSessionBtn {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 12px;
+  min-height: 34px;
+  padding: 4px 10px;
+}
+.hgRecBtn.on {
+  color: #e04f5f;
+  background: rgba(224, 79, 95, 0.14);
+}
+.hgComposeIconBtn.on {
+  background: rgba(255, 255, 255, 0.6);
 }
 .hgChatHeadMeta small {
   font-size: 11px;

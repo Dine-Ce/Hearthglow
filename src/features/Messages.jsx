@@ -24,6 +24,22 @@ const EFFORT_LABELS = {
   high: "高",
 };
 
+const BOT_TOOLS = [
+  { key: "browser", name: "联网搜索" },
+  { key: "imageGen", name: "图像生成" },
+  { key: "memo", name: "备忘录" },
+  { key: "diary", name: "日记" },
+  { key: "recorder", name: "录音机" },
+  { key: "anniversary", name: "纪念日" },
+  { key: "mail", name: "信箱" },
+  { key: "call", name: "主动来电" },
+  { key: "clipboard", name: "剪贴板" },
+];
+
+function getBotTools(s, a) {
+  return { ...(s.toolsEnabled || {}), ...(a.toolsEnabled || {}) };
+}
+
 function makeId(prefix = "m") {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -215,7 +231,27 @@ function buildSystemPrompt(s, a, includeMood) {
       "【思考过程硬性要求】思考过程必须使用第一人称视角（我），全中文，禁止出现“用户”“您”这一类冷冰冰的词语；写思考过程的时候，你不知道对方会看到。",
     );
   }
-  const te = s.toolsEnabled || {};
+  const te = getBotTools(s, a);
+  const wbList = s.worldBooks || [];
+  const selectedWbIds = Array.isArray(a.worldBookIds) ? a.worldBookIds : [];
+  const activeBooks = selectedWbIds.length
+    ? wbList.filter((w) => selectedWbIds.includes(w.id))
+    : wbList.filter((w) => w.enabled);
+  for (const wb of activeBooks) {
+    const entriesText = (wb.entries || [])
+      .map((en) => (en.keywords ? `[${en.keywords}] ${en.content}` : en.content))
+      .filter(Boolean)
+      .join("\n");
+    if (entriesText) blocks.push(`【世界书：${wb.name}】\n${entriesText}`);
+  }
+  const mcpList = (s.mcpServers || []).filter((m) => m.enabled !== false);
+  const selectedMcpIds = Array.isArray(a.mcpIds) ? a.mcpIds : [];
+  const activeMcps = selectedMcpIds.length
+    ? mcpList.filter((m) => selectedMcpIds.includes(m.id))
+    : [];
+  if (activeMcps.length) {
+    blocks.push(`【本角色已挂载 MCP】\n${activeMcps.map((m) => `- ${m.name}`).join("\n")}`);
+  }
   if (te.memo !== false) {
     blocks.push(
       "如需记一条备忘录，可在回复里加 [[MEMO:内容]]。硬性要求：禁止使用全知视角，只写你自己看到的、想到的和你的真实想法。",
@@ -324,6 +360,7 @@ export function MessagesApp({ ctx, onBack }) {
   // 聊天输入与操作状态
   const [text, setText] = useState("");
   const [pendingImg, setPendingImg] = useState("");
+  const [pendingFile, setPendingFile] = useState(null);
   const [quote, setQuote] = useState(null);
   const [waiting, setWaiting] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(null);
@@ -332,7 +369,13 @@ export function MessagesApp({ ctx, onBack }) {
   const [showCardModal, setShowCardModal] = useState(false);
   const [cardTab, setCardTab] = useState("persona");
   const [showModelBar, setShowModelBar] = useState(false);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [plusTab, setPlusTab] = useState("actions"); // actions | wb | mcp | tools | sessions
+  const [recording, setRecording] = useState(false);
+  const recognitionRef = useRef(null);
   const [compressing, setCompressing] = useState(false);
+  const [newMcpName, setNewMcpName] = useState("");
+  const [newMcpUrl, setNewMcpUrl] = useState("");
 
   // 通讯录加人表单
   const [searchId, setSearchId] = useState("");
@@ -575,9 +618,11 @@ export function MessagesApp({ ctx, onBack }) {
     );
     if (includeMood) markMoodSeen(botKey);
     const parsed = parseBotReply(res.content);
-    const te = s.toolsEnabled || {};
+    const te = getBotTools(s, botObj);
+    const toolCalls = [];
     const patchUpdates = {};
     if (parsed.memo && te.memo !== false) {
+      toolCalls.push({ name: "备忘录", detail: parsed.memo.slice(0, 120), ok: true });
       patchUpdates.memos = [
         {
           id: makeId("memo"),
@@ -591,6 +636,7 @@ export function MessagesApp({ ctx, onBack }) {
       ].slice(0, 120);
     }
     if (parsed.diary?.content && te.diary !== false) {
+      toolCalls.push({ name: "日记", detail: "已写下一篇私房日记", ok: true });
       patchUpdates.diaries = [
         {
           id: makeId("dy"),
@@ -605,6 +651,7 @@ export function MessagesApp({ ctx, onBack }) {
       ].slice(0, 120);
     }
     if (parsed.anniversary && te.anniversary !== false) {
+      toolCalls.push({ name: "纪念日", detail: `${parsed.anniversary.date} ${parsed.anniversary.title}`, ok: true });
       patchUpdates.anniversaries = [
         {
           id: makeId("ann"),
@@ -625,6 +672,7 @@ export function MessagesApp({ ctx, onBack }) {
       } catch {
         // 未配置语音时仍保存一条文字录音
       }
+      toolCalls.push({ name: "录音机", detail: parsed.recordText.slice(0, 100), ok: true });
       patchUpdates.recordings = [
         {
           id: makeId("rec"),
@@ -639,6 +687,7 @@ export function MessagesApp({ ctx, onBack }) {
       ].slice(0, 60);
     }
     if (parsed.mail?.content && te.mail !== false) {
+      toolCalls.push({ name: "信箱", detail: parsed.mail.subject || "已寄出一封信", ok: true });
       patchUpdates.mails = [
         {
           id: makeId("mail"),
@@ -659,6 +708,7 @@ export function MessagesApp({ ctx, onBack }) {
     }
     if (Object.keys(patchUpdates).length) patch(patchUpdates);
     if (parsed.callOpening && te.call !== false) {
+      toolCalls.push({ name: "主动来电", detail: parsed.callOpening.slice(0, 100), ok: true });
       ctx.triggerIncomingCall?.({
         botId: botObj.id,
         botName: botObj.name || "小机",
@@ -673,20 +723,25 @@ export function MessagesApp({ ctx, onBack }) {
         const sr = await webSearch(parsed.searchQuery);
         if (sr.ok && sr.items?.length) {
           const summary = sr.items.slice(0, 3).map((it) => `· ${it.title}：${it.snippet}`).join("\n");
+          toolCalls.push({ name: "联网搜索", detail: `${parsed.searchQuery}（${sr.items.length}条）`, ok: true });
           toolNotes.push(`[联网搜索「${parsed.searchQuery}」]\n${summary}`);
         } else {
+          toolCalls.push({ name: "联网搜索", detail: `${parsed.searchQuery} · ${sr.error || "无结果"}`, ok: false });
           toolNotes.push(`[联网搜索「${parsed.searchQuery}」] ${sr.error || "无结果"}`);
         }
       } catch {
+        toolCalls.push({ name: "联网搜索", detail: `${parsed.searchQuery} · 搜索失败`, ok: false });
         toolNotes.push(`[联网搜索「${parsed.searchQuery}」] 搜索失败`);
       }
     }
     if (parsed.clipboardWrite && te.clipboard === true) {
       const ok = await writeClipboardText(parsed.clipboardWrite);
+      toolCalls.push({ name: "写入剪贴板", detail: parsed.clipboardWrite.slice(0, 100), ok });
       tell?.(ok ? "小机往你的剪贴板塞了张小纸条" : "写入剪贴板受阻（需系统授权）");
     }
     if (parsed.clipboardRead && te.clipboard === true) {
       const clip = await readClipboardText();
+      toolCalls.push({ name: "读取剪贴板", detail: clip ? clip.slice(0, 100) : "为空或未授权", ok: Boolean(clip) });
       toolNotes.push(clip ? `[已读取剪贴板] ${clip.slice(0, 160)}` : "[已读取剪贴板] 当前为空或未授权");
     }
 
@@ -700,7 +755,9 @@ export function MessagesApp({ ctx, onBack }) {
           `${parsed.imagePrompt}；外观参考：${describeLook(botObj.look, botObj.name || "小机")}，${describeLook(s.human?.look, s.human?.name || "我")}`,
         );
         saveToAlbum(generatedImg, parsed.imagePrompt, "chat", botObj);
+        toolCalls.push({ name: "图像生成", detail: parsed.imagePrompt.slice(0, 100), ok: true });
       } catch (err) {
+        toolCalls.push({ name: "图像生成", detail: err.message || "生图失败", ok: false });
         tell?.(`小机想配图但失败了：${err.message}`);
       }
     }
@@ -714,6 +771,7 @@ export function MessagesApp({ ctx, onBack }) {
       ...(generatedImg ? { image: generatedImg } : {}),
       ...(parsed.quote ? { quote: parsed.quote } : {}),
       ...(res.thought ? { thought: res.thought.slice(0, 8000) } : {}),
+      ...(toolCalls.length ? { toolCalls } : {}),
       ...(typeof res.tokens === "number" ? { tokens: res.tokens } : {}),
       ...(res.model ? { model: res.model } : {}),
     };
@@ -721,7 +779,9 @@ export function MessagesApp({ ctx, onBack }) {
 
   async function handleSend(e) {
     e?.preventDefault();
-    const content = text.trim();
+    const base = text.trim();
+    const fileBlock = pendingFile ? `[附件：${pendingFile.name}]\n${pendingFile.content}` : "";
+    const content = [base, fileBlock].filter(Boolean).join("\n\n");
     if ((!content && !pendingImg) || waiting) return;
     const outgoing = {
       id: makeId("u"),
@@ -735,8 +795,10 @@ export function MessagesApp({ ctx, onBack }) {
     editA({ messages: nextHistory });
     setText("");
     setPendingImg("");
+    setPendingFile(null);
     setQuote(null);
     setSelectedIdx(null);
+    setShowPlusMenu(false);
 
     setWaiting(true);
     try {
@@ -749,6 +811,126 @@ export function MessagesApp({ ctx, onBack }) {
     } finally {
       setWaiting(false);
     }
+  }
+
+  function handlePickChatFile(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 512 * 1024) return tell?.("文件太大，请选 512KB 以内的文本/文档");
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPendingFile({
+        name: f.name,
+        content: String(reader.result || "").slice(0, 6000),
+      });
+      setShowPlusMenu(false);
+      tell?.(`已添加附件：${f.name}`);
+    };
+    reader.onerror = () => tell?.("读取文件失败");
+    reader.readAsText(f);
+  }
+
+  function toggleVoiceInput() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      tell?.("当前环境暂不支持语音转文字");
+      return;
+    }
+    if (recording && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = "zh-CN";
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.onresult = (ev) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript || "";
+        if (spoken) setText((prev) => (prev ? `${prev} ${spoken}` : spoken));
+      };
+      rec.onerror = () => {
+        setRecording(false);
+        tell?.("未识别到语音或缺少麦克风权限");
+      };
+      rec.onend = () => setRecording(false);
+      recognitionRef.current = rec;
+      rec.start();
+      setRecording(true);
+      tell?.("正在听你说话…");
+    } catch {
+      setRecording(false);
+      tell?.("无法开启录音识别");
+    }
+  }
+
+  function handleNewWindow() {
+    if (waiting) return;
+    if (!a.messages?.length && !a.contextSummary) {
+      tell?.("当前已经是新对话啦");
+      return;
+    }
+    const title = (a.messages.find((m) => m.role === "user")?.content || "旧对话").slice(0, 18);
+    const archived = {
+      id: makeId("win"),
+      title,
+      time: Date.now(),
+      contextSummary: a.contextSummary || "",
+      messages: a.messages.slice(-200),
+    };
+    editA({
+      sessions: [archived, ...(a.sessions || [])].slice(0, 20),
+      messages: [],
+      contextSummary: "",
+    });
+    setSelectedIdx(null);
+    setEditingIdx(null);
+    setShowPlusMenu(false);
+    setShowModelBar(false);
+    tell?.("已开启新窗口，旧对话已存进历史窗口");
+  }
+
+  function restoreSession(sess) {
+    if (!sess || waiting) return;
+    editA({
+      messages: sess.messages || [],
+      contextSummary: sess.contextSummary || "",
+      sessions: (a.sessions || []).filter((x) => x.id !== sess.id),
+    });
+    setShowPlusMenu(false);
+    tell?.("已切回该历史窗口");
+  }
+
+  function toggleBotWorldBook(wbId) {
+    const cur = Array.isArray(a.worldBookIds) ? a.worldBookIds : [];
+    const next = cur.includes(wbId) ? cur.filter((x) => x !== wbId) : [...cur, wbId];
+    editA({ worldBookIds: next });
+  }
+
+  function toggleBotMcp(mcpId) {
+    const cur = Array.isArray(a.mcpIds) ? a.mcpIds : [];
+    const next = cur.includes(mcpId) ? cur.filter((x) => x !== mcpId) : [...cur, mcpId];
+    editA({ mcpIds: next });
+  }
+
+  function toggleBotTool(key) {
+    const cur = getBotTools(s, a);
+    editA({ toolsEnabled: { ...cur, [key]: cur[key] === false } });
+  }
+
+  function addMcpServer(e) {
+    e.preventDefault();
+    const name = newMcpName.trim();
+    const url = newMcpUrl.trim();
+    if (!name) return tell?.("请输入 MCP 名称");
+    const server = { id: makeId("mcp"), name: name.slice(0, 32), url, enabled: true };
+    patch({ mcpServers: [...(s.mcpServers || []), server] });
+    editA({ mcpIds: [...(a.mcpIds || []), server.id] });
+    setNewMcpName("");
+    setNewMcpUrl("");
+    tell?.(`已添加并启用 MCP：${server.name}`);
   }
 
   async function handleResend(idx) {
@@ -828,11 +1010,12 @@ export function MessagesApp({ ctx, onBack }) {
       const older = a.messages.slice(0, -keepCount);
       const recent = a.messages.slice(-keepCount);
       let summaryText = "";
-      if (s.api?.url && currentModel && secret?.trim()) {
+      const compModel = s.defaultModels?.summary || currentModel;
+      if (s.api?.url && compModel && secret?.trim()) {
         const rawLog = older
           .map((m) => `${m.role === "user" ? "我" : a.name || "小机"}: ${m.content}`)
           .join("\n")
-          .slice(-12000);
+          .slice(-16000);
         summaryText = await complete(
           s.api,
           secret,
@@ -840,11 +1023,11 @@ export function MessagesApp({ ctx, onBack }) {
             {
               role: "system",
               content:
-                "请用第一人称中文把下面这段对话压缩成简洁但有温度的记忆摘要，保留重要约定、情绪和不能忘的事，禁止出现“用户”“您”。",
+                "你是上下文压缩器。请把旧对话整理成高密度结构化摘要（保留：关键事实与设定、约定与待办、情绪变化、称呼与相处状态），用第一人称简洁记录，禁止出现“用户”“您”。",
             },
             { role: "user", content: rawLog },
           ],
-          { model: currentModel },
+          { model: compModel },
         );
       } else {
         summaryText = older
@@ -1026,16 +1209,27 @@ export function MessagesApp({ ctx, onBack }) {
               )}
             </span>
             <span className="hgChatHeadMeta">
-              <b>{a.name || "未命名小机"}</b>
+              <span className="hgHeadNameWrap">
+                <b>{a.name || "未命名小机"}</b>
+                <button
+                  type="button"
+                  className="hgHeadModelPill"
+                  onClick={() => setShowModelBar(!showModelBar)}
+                  title="选择模型与思考强度"
+                >
+                  <span>{(currentModel || "选模型").replace(/^.*\//, "").slice(0, 14)}</span>
+                  <span className="hgEffortTag">{EFFORT_LABELS[currentEffort] || "默认"}</span>
+                </button>
+              </span>
             </span>
           </div>
           <button
             type="button"
-            className="hgGlassBtn hgIconOnly"
-            aria-label="模型与上下文"
-            onClick={() => setShowModelBar(!showModelBar)}
+            className="hgGlassBtn hgNewWinBtn"
+            aria-label="新窗口"
+            onClick={handleNewWindow}
           >
-            <I n="gear" size={17} />
+            新窗口
           </button>
         </div>
 
@@ -1063,30 +1257,6 @@ export function MessagesApp({ ctx, onBack }) {
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="hgModelActions">
-              <button
-                type="button"
-                className="hgGlassBtn"
-                disabled={compressing}
-                onClick={handleCompress}
-              >
-                {compressing ? "压缩中…" : "压缩上下文"}
-              </button>
-              <button
-                type="button"
-                className="hgGlassBtn"
-                onClick={() => setShowCardModal(true)}
-              >
-                角色卡
-              </button>
-              <button
-                type="button"
-                className="hgGlassBtn"
-                onClick={() => setPanel("memoryImport")}
-              >
-                导入记忆
-              </button>
             </div>
           </section>
         )}
@@ -1126,10 +1296,23 @@ export function MessagesApp({ ctx, onBack }) {
                     <details className="hgThoughtBox">
                       <summary>
                         <span className="hgThoughtCheck">✓</span>
-                        <span>思考摘要</span>
+                        <span>深度思考</span>
                       </summary>
                       <p>{m.thought}</p>
                     </details>
+                  )}
+                  {!isUser && Array.isArray(m.toolCalls) && m.toolCalls.length > 0 && (
+                    <div className="hgToolCallList">
+                      {m.toolCalls.map((tc, ti) => (
+                        <details key={ti} className={"hgToolCallBox" + (tc.ok === false ? " err" : "")}>
+                          <summary>
+                            <span>{tc.ok === false ? "!" : "⚙"}</span>
+                            <span>工具 · {tc.name}</span>
+                          </summary>
+                          {tc.detail && <p>{tc.detail}</p>}
+                        </details>
+                      ))}
+                    </div>
                   )}
                   {m.quote?.content && (
                     <div className="hgQuoteChip">引用：{m.quote.content}</div>
@@ -1253,9 +1436,145 @@ export function MessagesApp({ ctx, onBack }) {
               </div>
             );
           })}
-          {waiting && <div className="hgEmptyTip">{a.name || "小机"} 正在打字…</div>}
+          {waiting && (
+            <div className="hgMsgRow bot">
+              {prefs.showBotAvatar !== false && (
+                <span className="hgMsgAvatar" aria-hidden="true">
+                  {a.avatar ? (
+                    <img src={a.avatar} alt="" />
+                  ) : (
+                    <Avatar look={a.look} />
+                  )}
+                </span>
+              )}
+              <div className="hgMsgGroup bot">
+                <div className="hgBubble bot hgTypingBubble" aria-label="正在回复">
+                  <span className="hgTypingDots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
           <div ref={endRef} />
         </section>
+
+        {showPlusMenu && (
+          <section className="hgGlassCard hgPlusSheet">
+            <div className="hgPlusActions">
+              <label className="hgGlassBtn hgImgPickBtn">
+                上传图片
+                <input type="file" accept="image/*" onChange={(e) => { handlePickChatImg(e); setShowPlusMenu(false); }} />
+              </label>
+              <label className="hgGlassBtn hgImgPickBtn">
+                上传文件
+                <input type="file" accept=".txt,.md,.json,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css" onChange={handlePickChatFile} />
+              </label>
+              <button
+                type="button"
+                className="hgGlassBtn"
+                disabled={compressing}
+                onClick={async () => {
+                  await handleCompress();
+                  setShowPlusMenu(false);
+                }}
+              >
+                {compressing ? "压缩中…" : "压缩上下文"}
+              </button>
+            </div>
+            <div className="hgPlusTabs">
+              {[
+                ["wb", "世界书"],
+                ["mcp", "MCP"],
+                ["tools", "工具"],
+                ["sessions", `窗口(${(a.sessions || []).length})`],
+              ].map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={"hgMsgTabBtn" + (plusTab === k ? " on" : "")}
+                  onClick={() => setPlusTab(k)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {plusTab === "wb" && (
+              <div className="hgPlusList">
+                {!(s.worldBooks || []).length ? (
+                  <small className="hgPlusEmpty">还没有世界书，先去「记忆与世界书」创建</small>
+                ) : (
+                  (s.worldBooks || []).map((wb) => {
+                    const checked = (a.worldBookIds || []).includes(wb.id);
+                    return (
+                      <label key={wb.id} className="hgPrefRow">
+                        <input type="checkbox" checked={checked} onChange={() => toggleBotWorldBook(wb.id)} />
+                        <span>{wb.name}</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            )}
+            {plusTab === "mcp" && (
+              <div className="hgPlusList">
+                <form className="hgPlusMcpForm" onSubmit={addMcpServer}>
+                  <input placeholder="MCP 名称" value={newMcpName} onChange={(e) => setNewMcpName(e.target.value)} />
+                  <input placeholder="地址（可选）" value={newMcpUrl} onChange={(e) => setNewMcpUrl(e.target.value)} />
+                  <button type="submit" className="hgGlassBtn hgMiniChatBtn">添加</button>
+                </form>
+                {!(s.mcpServers || []).length ? (
+                  <small className="hgPlusEmpty">还没有配置 MCP，可在上方直接添加</small>
+                ) : (
+                  (s.mcpServers || []).map((m) => {
+                    const checked = (a.mcpIds || []).includes(m.id);
+                    return (
+                      <label key={m.id} className="hgPrefRow">
+                        <input type="checkbox" checked={checked} onChange={() => toggleBotMcp(m.id)} />
+                        <span>{m.name}</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            )}
+            {plusTab === "tools" && (
+              <div className="hgPlusList hgPlusToolsGrid">
+                {BOT_TOOLS.map((t) => {
+                  const curTools = getBotTools(s, a);
+                  const checked = t.key === "clipboard" ? curTools[t.key] === true : curTools[t.key] !== false;
+                  return (
+                    <label key={t.key} className="hgPrefRow">
+                      <input type="checkbox" checked={checked} onChange={() => toggleBotTool(t.key)} />
+                      <span>{t.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            {plusTab === "sessions" && (
+              <div className="hgPlusList">
+                {!(a.sessions || []).length ? (
+                  <small className="hgPlusEmpty">暂无历史窗口</small>
+                ) : (
+                  (a.sessions || []).map((sess) => (
+                    <button
+                      key={sess.id}
+                      type="button"
+                      className="hgGlassBtn hgSessionBtn"
+                      onClick={() => restoreSession(sess)}
+                    >
+                      <span>{sess.title}</span>
+                      <small>{formatShortTime(sess.time)}</small>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         <form className="hgComposeBox" onSubmit={handleSend}>
           {quote && (
@@ -1270,11 +1589,24 @@ export function MessagesApp({ ctx, onBack }) {
               <button type="button" onClick={() => setPendingImg("")}>移除</button>
             </div>
           )}
+          {pendingFile && (
+            <div className="hgQuotePreview">
+              <span>附件：{pendingFile.name}</span>
+              <button type="button" onClick={() => setPendingFile(null)}>×</button>
+            </div>
+          )}
           <div className="hgComposeRow">
-            <label className="hgComposeIconBtn hgImgPickBtn" title="上传图片">
-              <span>＋</span>
-              <input type="file" accept="image/*" onChange={handlePickChatImg} />
-            </label>
+            <button
+              type="button"
+              className={"hgComposeIconBtn" + (showPlusMenu ? " on" : "")}
+              title="更多功能"
+              onClick={() => {
+                setShowPlusMenu((v) => !v);
+                if (!showPlusMenu) setPlusTab("wb");
+              }}
+            >
+              <span>{showPlusMenu ? "×" : "＋"}</span>
+            </button>
             <textarea
               rows={1}
               maxLength={4000}
@@ -1285,17 +1617,19 @@ export function MessagesApp({ ctx, onBack }) {
             />
             <button
               type="button"
-              className="hgComposeIconBtn"
-              title="用输入框描述直接生图"
-              disabled={drawingInChat || waiting || !text.trim()}
-              onClick={handleChatDraw}
+              className={"hgComposeIconBtn hgRecBtn" + (recording ? " on" : "")}
+              title={recording ? "停止录音" : "语音转文字"}
+              disabled={waiting}
+              onClick={toggleVoiceInput}
             >
-              <span style={{ fontSize: 13 }}>{drawingInChat ? "…" : "画"}</span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 9a6 6 0 0 0 12 0m-6 6v3m-3 0h6" />
+              </svg>
             </button>
             <button
               type="button"
               className="hgComposeSendBtn"
-              disabled={waiting || (!text.trim() && !pendingImg)}
+              disabled={waiting || (!text.trim() && !pendingImg && !pendingFile)}
               onClick={handleSend}
             >
               发送

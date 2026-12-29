@@ -410,6 +410,10 @@ export function fresh() {
         model: "",
         reasoningEffort: "default",
         contextSummary: "",
+        worldBookIds: [],
+        mcpIds: [],
+        toolsEnabled: null,
+        sessions: [],
         look: freshLook("male"),
         messages: [],
       },
@@ -444,6 +448,7 @@ export function fresh() {
     memoryEnabled: true,
     memories: [],
     worldBooks: [],
+    mcpServers: [],
     toolsEnabled: {
       imageGen: true,
       browser: true,
@@ -607,6 +612,35 @@ export function importSave(raw) {
         ? a.reasoningEffort
         : "default",
       contextSummary: str(a.contextSummary, 12000),
+      worldBookIds: Array.isArray(a.worldBookIds)
+        ? a.worldBookIds.filter((x) => typeof x === "string").slice(0, 50)
+        : [],
+      mcpIds: Array.isArray(a.mcpIds)
+        ? a.mcpIds.filter((x) => typeof x === "string").slice(0, 30)
+        : [],
+      toolsEnabled: a.toolsEnabled && typeof a.toolsEnabled === "object" && !Array.isArray(a.toolsEnabled)
+        ? Object.fromEntries(Object.entries(a.toolsEnabled).map(([k, v]) => [k, Boolean(v)]))
+        : null,
+      sessions: (Array.isArray(a.sessions) ? a.sessions : [])
+        .filter((x) => x && typeof x.id === "string" && Array.isArray(x.messages))
+        .slice(0, 20)
+        .map((x) => ({
+          id: str(x.id, 40),
+          title: str(x.title, 60) || "历史对话",
+          time: Number.isFinite(x.time) ? x.time : Date.now(),
+          contextSummary: str(x.contextSummary, 12000),
+          messages: x.messages
+            .filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
+            .slice(-200)
+            .map((m) => ({
+              id: str(m.id, 40),
+              role: m.role,
+              content: str(m.content, 12000),
+              time: Number.isFinite(m.time) ? m.time : Date.now(),
+              ...(typeof m.thought === "string" && m.thought ? { thought: str(m.thought, 8000) } : {}),
+              ...(Array.isArray(m.toolCalls) ? { toolCalls: m.toolCalls.slice(0, 12) } : {}),
+            })),
+        })),
       look: safeLook(a.look, "male"),
       messages: (Array.isArray(a.messages) ? a.messages : [])
         .filter(
@@ -631,6 +665,16 @@ export function importSave(raw) {
             item.image = m.image;
           }
           if (typeof m.thought === "string" && m.thought) item.thought = str(m.thought, 8000);
+          if (Array.isArray(m.toolCalls) && m.toolCalls.length) {
+            item.toolCalls = m.toolCalls
+              .filter((t) => t && typeof t.name === "string")
+              .slice(0, 12)
+              .map((t) => ({
+                name: str(t.name, 40),
+                detail: str(t.detail, 400),
+                ok: t.ok !== false,
+              }));
+          }
           if (typeof m.tokens === "number" && Number.isFinite(m.tokens)) item.tokens = m.tokens;
           if (typeof m.model === "string" && m.model) item.model = str(m.model, 150);
           return item;
@@ -874,6 +918,15 @@ export function importSave(raw) {
           keywords: str(e.keywords, 200),
           content: str(e.content, 4000),
         })),
+    }));
+  s.mcpServers = (Array.isArray(raw.mcpServers) ? raw.mcpServers : [])
+    .filter((m) => m && typeof m.id === "string" && typeof m.name === "string")
+    .slice(0, 30)
+    .map((m) => ({
+      id: str(m.id, 40),
+      name: str(m.name, 40),
+      url: str(m.url, 1024),
+      enabled: m.enabled !== false,
     }));
   s.recordings = (Array.isArray(raw.recordings) ? raw.recordings : [])
     .filter((r) => r && typeof r.id === "string" && typeof r.text === "string")

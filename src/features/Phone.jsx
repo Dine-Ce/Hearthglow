@@ -510,7 +510,7 @@ export function PhoneAppShell({ ctx, appId, onBack, incomingCall, onClearIncomin
             <div className="hgPrefList">
               {[
                 ["multiBubble", "多气泡回复（1～5句，无末尾句号）"],
-                ["showThought", "显示思考摘要（第一人称中文）"],
+                ["showThought", "显示深度思考（第一人称中文）"],
                 ["showBotAvatar", "显示对方头像"],
                 ["showUserAvatar", "显示我的头像"],
                 ["showSenderName", "显示昵称"],
