@@ -74,6 +74,10 @@ export function CharacterCardModule({ ctx }) {
       model: "",
       reasoningEffort: "default",
       contextSummary: "",
+      worldBookIds: [],
+      mcpIds: [],
+      toolsEnabled: null,
+      sessions: [],
       look: freshLook("male"),
       messages: [],
     };

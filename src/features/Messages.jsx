@@ -200,6 +200,7 @@ function HtmlArtCard({ code, html, lang }) {
 
 function buildSystemPrompt(s, a, includeMood) {
   const prefs = s.phonePrefs || {};
+  const isPrimaryBot = a.id === "01";
   const blocks = [
     a.name ? `你的名字：${a.name}` : "",
     a.gender ? `你的性别：${a.gender}` : "",
@@ -209,10 +210,10 @@ function buildSystemPrompt(s, a, includeMood) {
     a.extraPrompt ? `【其他提示词】\n${a.extraPrompt}` : "",
     a.contextSummary ? `【早前对话压缩摘要】\n${a.contextSummary}` : "",
     a.lastChat ? `最近一次聊天记录/摘要：\n${a.lastChat}` : "",
-    s.memory?.persona,
-    s.memory?.memory,
-    s.memory?.summary,
-    s.worldbook,
+    isPrimaryBot ? s.memory?.persona : "",
+    isPrimaryBot ? s.memory?.memory : "",
+    isPrimaryBot ? s.memory?.summary : "",
+    isPrimaryBot ? s.worldbook : "",
     `你的当前外观：${describeLook(a.look, a.name || "小机")}`,
     `对方的当前外观：${describeLook(s.human?.look, s.human?.name || "小镇居民")}`,
   ];
@@ -236,7 +237,9 @@ function buildSystemPrompt(s, a, includeMood) {
   const selectedWbIds = Array.isArray(a.worldBookIds) ? a.worldBookIds : [];
   const activeBooks = selectedWbIds.length
     ? wbList.filter((w) => selectedWbIds.includes(w.id))
-    : wbList.filter((w) => w.enabled);
+    : isPrimaryBot
+      ? wbList.filter((w) => w.enabled)
+      : [];
   for (const wb of activeBooks) {
     const entriesText = (wb.entries || [])
       .map((en) => (en.keywords ? `[${en.keywords}] ${en.content}` : en.content))
@@ -374,8 +377,15 @@ export function MessagesApp({ ctx, onBack }) {
   const [recording, setRecording] = useState(false);
   const recognitionRef = useRef(null);
   const [compressing, setCompressing] = useState(false);
-  const [newMcpName, setNewMcpName] = useState("");
-  const [newMcpUrl, setNewMcpUrl] = useState("");
+  const [showCompressModal, setShowCompressModal] = useState(false);
+  const [compRange, setCompRange] = useState("keep_recent"); // keep_recent | all
+  const [compKeepTurns, setCompKeepTurns] = useState(3);
+  const [compMethod, setCompMethod] = useState("summary"); // summary | bullets
+  const [compTemplate, setCompTemplate] = useState("general"); // general | roleplay | tech
+  const [compModel, setCompModel] = useState("");
+  const [compContinueNew, setCompContinueNew] = useState(false);
+  const [compFocus, setCompFocus] = useState("");
+  const [compPreview, setCompPreview] = useState("");
 
   // 通讯录加人表单
   const [searchId, setSearchId] = useState("");
@@ -402,6 +412,15 @@ export function MessagesApp({ ctx, onBack }) {
   const activeContact = (s.contacts || []).find((c) => c.id === activeContactId) || null;
   const currentModel = a.model || s.defaultModels?.chat || s.api?.model || "";
   const currentEffort = a.reasoningEffort || "default";
+  const allAvailableModels = [
+    ...new Set([
+      s.defaultModels?.chat,
+      s.api?.model,
+      ...(s.providers || []).flatMap((p) => p.models || []),
+    ].filter(Boolean)),
+  ];
+  const ctxChars = buildSystemPrompt(s, a, false).length + (a.messages || []).reduce((acc, m) => acc + String(m.content || "").length, 0);
+  const ctxK = Math.max(0.1, ctxChars / 2200).toFixed(1);
 
   function saveMood(e) {
     e.preventDefault();
@@ -448,11 +467,20 @@ export function MessagesApp({ ctx, onBack }) {
       cottageId,
       botId,
       name: `小机 ${botId.slice(-2)}`,
+      gender: "",
+      avatar: "",
       prompt: "",
+      tone: "",
+      appearance: "",
+      extraPrompt: "",
       lastChat: "",
       model: "",
       reasoningEffort: "default",
       contextSummary: "",
+      worldBookIds: [],
+      mcpIds: [],
+      toolsEnabled: null,
+      sessions: [],
       look: freshLook("male"),
       messages: [],
     };
@@ -1000,18 +1028,43 @@ export function MessagesApp({ ctx, onBack }) {
     setSelectedIdx(null);
   }
 
+  function getCompressSlice() {
+    const total = a.messages.length;
+    const keepCount = compRange === "all" ? 0 : Math.min(total, Math.max(0, Math.round(compKeepTurns) * 2));
+    const older = keepCount > 0 ? a.messages.slice(0, -keepCount) : a.messages.slice();
+    const recent = keepCount > 0 ? a.messages.slice(-keepCount) : [];
+    return { older, recent, keepCount };
+  }
+
+  function handleLocalCompressPreview() {
+    const { older } = getCompressSlice();
+    if (!older.length) {
+      setCompPreview("当前没有可压缩的旧消息");
+      return;
+    }
+    const lines = older
+      .slice(-12)
+      .map((m) => `· ${m.role === "user" ? "我" : a.name || "小机"}：${String(m.content || "").slice(0, 80)}`);
+    setCompPreview(`共将压缩 ${older.length} 条消息，本地摘要预览：\n${lines.join("\n")}`);
+  }
+
   async function handleCompress() {
-    if (compressing || a.messages.length < 4) {
-      return tell?.("至少 4 条消息再压缩上下文");
+    const { older, recent } = getCompressSlice();
+    if (compressing || !older.length) {
+      return tell?.("当前没有可压缩的旧消息");
     }
     setCompressing(true);
     try {
-      const keepCount = 6;
-      const older = a.messages.slice(0, -keepCount);
-      const recent = a.messages.slice(-keepCount);
       let summaryText = "";
-      const compModel = s.defaultModels?.summary || currentModel;
-      if (s.api?.url && compModel && secret?.trim()) {
+      const resolvedCompModel = compModel || s.defaultModels?.summary || currentModel;
+      const tplMap = {
+        general: "通用高密度摘要，保留关键事实、约定与待办、情绪变化、称呼与相处状态",
+        roleplay: "角色扮演摘要，保留人设细节、剧情节点、关系进展、伏笔与未完成动作",
+        tech: "技术开发摘要，保留代码路径、版本变更、已定方案、遗留问题与下一步计划",
+      };
+      const methodHint = compMethod === "bullets" ? "使用简洁的条目要点清单输出" : "使用紧凑连贯的文本摘要输出";
+      const focusHint = compFocus.trim() ? `\n重点保留：${compFocus.trim()}` : "";
+      if (s.api?.url && resolvedCompModel && secret?.trim()) {
         const rawLog = older
           .map((m) => `${m.role === "user" ? "我" : a.name || "小机"}: ${m.content}`)
           .join("\n")
@@ -1023,11 +1076,11 @@ export function MessagesApp({ ctx, onBack }) {
             {
               role: "system",
               content:
-                "你是上下文压缩器。请把旧对话整理成高密度结构化摘要（保留：关键事实与设定、约定与待办、情绪变化、称呼与相处状态），用第一人称简洁记录，禁止出现“用户”“您”。",
+                `你是上下文压缩器。${tplMap[compTemplate] || tplMap.general}。${methodHint}。用第一人称简洁记录，禁止出现“用户”“您”。${focusHint}`,
             },
             { role: "user", content: rawLog },
           ],
-          { model: compModel },
+          { model: resolvedCompModel },
         );
       } else {
         summaryText = older
@@ -1039,11 +1092,30 @@ export function MessagesApp({ ctx, onBack }) {
         .filter(Boolean)
         .join("\n\n")
         .slice(-12000);
-      editA({
-        contextSummary: mergedSummary,
-        messages: recent,
-      });
-      tell?.("已压缩旧对话并保留最近 6 条");
+      if (compContinueNew) {
+        const title = (a.messages.find((m) => m.role === "user")?.content || "压缩前对话").slice(0, 18);
+        const archived = {
+          id: makeId("win"),
+          title,
+          time: Date.now(),
+          contextSummary: a.contextSummary || "",
+          messages: a.messages.slice(-200),
+        };
+        editA({
+          sessions: [archived, ...(a.sessions || [])].slice(0, 20),
+          contextSummary: mergedSummary,
+          messages: recent,
+        });
+        tell?.("已压缩并在新对话中继续");
+      } else {
+        editA({
+          contextSummary: mergedSummary,
+          messages: recent,
+        });
+        tell?.(compRange === "all" ? "已全部压缩为摘要" : `已压缩 ${older.length} 条，保留最近 ${compKeepTurns} 轮`);
+      }
+      setShowCompressModal(false);
+      setCompPreview("");
     } catch (err) {
       tell?.(err.message || "压缩失败");
     } finally {
@@ -1223,14 +1295,17 @@ export function MessagesApp({ ctx, onBack }) {
               </span>
             </span>
           </div>
-          <button
-            type="button"
-            className="hgGlassBtn hgNewWinBtn"
-            aria-label="新窗口"
-            onClick={handleNewWindow}
-          >
-            新窗口
-          </button>
+          <div className="hgTopRightCol">
+            <button
+              type="button"
+              className="hgGlassBtn hgNewWinBtn"
+              aria-label="新窗口"
+              onClick={handleNewWindow}
+            >
+              新窗口
+            </button>
+            <small className="hgCtxBadge">{ctxK}k</small>
+          </div>
         </div>
 
         {showModelBar && (
@@ -1475,13 +1550,13 @@ export function MessagesApp({ ctx, onBack }) {
               <button
                 type="button"
                 className="hgGlassBtn"
-                disabled={compressing}
-                onClick={async () => {
-                  await handleCompress();
+                onClick={() => {
                   setShowPlusMenu(false);
+                  setCompPreview("");
+                  setShowCompressModal(true);
                 }}
               >
-                {compressing ? "压缩中…" : "压缩上下文"}
+                压缩上下文
               </button>
             </div>
             <div className="hgPlusTabs">
@@ -1520,13 +1595,8 @@ export function MessagesApp({ ctx, onBack }) {
             )}
             {plusTab === "mcp" && (
               <div className="hgPlusList">
-                <form className="hgPlusMcpForm" onSubmit={addMcpServer}>
-                  <input placeholder="MCP 名称" value={newMcpName} onChange={(e) => setNewMcpName(e.target.value)} />
-                  <input placeholder="地址（可选）" value={newMcpUrl} onChange={(e) => setNewMcpUrl(e.target.value)} />
-                  <button type="submit" className="hgGlassBtn hgMiniChatBtn">添加</button>
-                </form>
                 {!(s.mcpServers || []).length ? (
-                  <small className="hgPlusEmpty">还没有配置 MCP，可在上方直接添加</small>
+                  <small className="hgPlusEmpty">还没有配置 MCP，请先到「设置 → MCP 服务」添加</small>
                 ) : (
                   (s.mcpServers || []).map((m) => {
                     const checked = (a.mcpIds || []).includes(m.id);
@@ -1636,6 +1706,101 @@ export function MessagesApp({ ctx, onBack }) {
             </button>
           </div>
         </form>
+
+        {showCompressModal && (
+          <div className="hgModalMask" onClick={() => setShowCompressModal(false)}>
+            <div className="hgGlassCard hgModalBox hgCompressSheet" onClick={(e) => e.stopPropagation()}>
+              <div className="hgPhoneTopBar hgCompressHead">
+                <span style={{ width: 36 }} aria-hidden="true" />
+                <b>自定义压缩</b>
+                <button type="button" className="hgGlassBtn hgIconOnly" onClick={() => setShowCompressModal(false)}>
+                  <I n="close" size={16} />
+                </button>
+              </div>
+              <div className="hgModalScroll">
+                <div className="hgCompRow">
+                  <span>压缩范围</span>
+                  <select value={compRange} onChange={(e) => setCompRange(e.target.value)}>
+                    <option value="keep_recent">保留最近原文</option>
+                    <option value="all">全部压缩</option>
+                  </select>
+                </div>
+                {compRange === "keep_recent" && (
+                  <div className="hgCompRow">
+                    <span>保留最近</span>
+                    <div className="hgCompNumWrap">
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={compKeepTurns}
+                        onChange={(e) => setCompKeepTurns(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                      />
+                      <small>轮</small>
+                    </div>
+                  </div>
+                )}
+                <div className="hgCompRow">
+                  <span>压缩方式</span>
+                  <select value={compMethod} onChange={(e) => setCompMethod(e.target.value)}>
+                    <option value="summary">文本摘要</option>
+                    <option value="bullets">要点清单</option>
+                  </select>
+                </div>
+                <div className="hgCompRow">
+                  <span>摘要模板</span>
+                  <select value={compTemplate} onChange={(e) => setCompTemplate(e.target.value)}>
+                    <option value="general">通用</option>
+                    <option value="roleplay">角色扮演</option>
+                    <option value="tech">技术开发</option>
+                  </select>
+                </div>
+                <div className="hgCompRow">
+                  <span>压缩模型</span>
+                  <select value={compModel} onChange={(e) => setCompModel(e.target.value)}>
+                    <option value="">跟随对话</option>
+                    {allAvailableModels.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <label className="hgCompRow">
+                  <span>在新对话中继续</span>
+                  <input
+                    type="checkbox"
+                    checked={compContinueNew}
+                    onChange={(e) => setCompContinueNew(e.target.checked)}
+                  />
+                </label>
+                <small className="hgCompStat">
+                  压缩 {getCompressSlice().older.length} 条消息{compRange === "keep_recent" ? `，保留最近 ${compKeepTurns} 轮` : ""}
+                </small>
+                <input
+                  className="hgCompFocusInput"
+                  placeholder="压缩重点（可选）"
+                  value={compFocus}
+                  onChange={(e) => setCompFocus(e.target.value)}
+                />
+                {compPreview && (
+                  <pre className="hgCompPreview">{compPreview}</pre>
+                )}
+              </div>
+              <div className="hgCompFoot">
+                <button type="button" className="hgGlassBtn" onClick={handleLocalCompressPreview}>
+                  本地预览
+                </button>
+                <button
+                  type="button"
+                  className="hgComposeSendBtn hgCompStartBtn"
+                  disabled={compressing || !getCompressSlice().older.length}
+                  onClick={handleCompress}
+                >
+                  {compressing ? "压缩中…" : "开始压缩"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showCardModal && (
           <div className="hgModalMask" onClick={() => setShowCardModal(false)}>

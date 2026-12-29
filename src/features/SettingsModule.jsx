@@ -58,6 +58,8 @@ export function SettingsModule({ ctx }) {
   const [pKey, setPKey] = useState("");
   const [fetchingId, setFetchingId] = useState(null);
   const [providerKeys, setProviderKeys] = useState(loadProviderKeys);
+  const [mcpName, setMcpName] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
 
   const providers = s.providers || [];
   const te = s.toolsEnabled || {};
@@ -196,6 +198,11 @@ export function SettingsModule({ ctx }) {
         id: "tools",
         title: "本地工具与权限",
         sub: `已开启 ${enabledToolsCount}/${LOCAL_TOOLS.length} 项工具与权限`,
+      },
+      {
+        id: "mcp",
+        title: "MCP 服务",
+        sub: `已配置 ${(s.mcpServers || []).length} 个 MCP（在对话加号里勾选启用）`,
       },
       {
         id: "models",
@@ -399,6 +406,78 @@ export function SettingsModule({ ctx }) {
               onChange={(e) => patch({ recordChance: Number(e.target.value) / 100 })}
             />
           </div>
+        </>
+      )}
+
+      {section === "mcp" && (
+        <>
+          <form
+            className="hgModCard"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = mcpName.trim();
+              const url = mcpUrl.trim();
+              if (!name) return tell?.("请输入 MCP 名称");
+              const server = { id: makeId("mcp"), name: name.slice(0, 40), url: url.slice(0, 1024), enabled: true };
+              patch({ mcpServers: [...(s.mcpServers || []), server] });
+              setMcpName("");
+              setMcpUrl("");
+              tell?.(`已添加 MCP：${server.name}`);
+            }}
+          >
+            <b>添加 MCP 服务</b>
+            <input
+              className="hgSettingInput"
+              placeholder="MCP 名称（如 galatea-garden）"
+              value={mcpName}
+              onChange={(e) => setMcpName(e.target.value)}
+            />
+            <input
+              className="hgSettingInput"
+              placeholder="服务地址（可选）"
+              value={mcpUrl}
+              onChange={(e) => setMcpUrl(e.target.value)}
+            />
+            <button type="submit" className="hgGlassBtn on full">
+              ＋ 添加 MCP
+            </button>
+          </form>
+          {!(s.mcpServers || []).length ? (
+            <div className="hgShellNote">还没有配置 MCP 服务，添加后可在对话左下角加号里按角色单独勾选</div>
+          ) : (
+            (s.mcpServers || []).map((m) => (
+              <div key={m.id} className="hgModCard">
+                <div className="hgModHead">
+                  <label className="hgPrefRow" style={{ flex: 1, margin: 0 }}>
+                    <input
+                      type="checkbox"
+                      checked={m.enabled !== false}
+                      onChange={(e) =>
+                        patch({
+                          mcpServers: (s.mcpServers || []).map((x) =>
+                            x.id === m.id ? { ...x, enabled: e.target.checked } : x,
+                          ),
+                        })
+                      }
+                    />
+                    <span><b>{m.name}</b></span>
+                  </label>
+                  <button
+                    type="button"
+                    className="hgMiniDelBtn"
+                    style={{ color: "#d94b4b", borderColor: "#e58282" }}
+                    onClick={() => {
+                      patch({ mcpServers: (s.mcpServers || []).filter((x) => x.id !== m.id) });
+                      tell?.(`已删除 MCP：${m.name}`);
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
+                {m.url && <small style={{ opacity: 0.75, wordBreak: "break-all" }}>{m.url}</small>}
+              </div>
+            ))
+          )}
         </>
       )}
 
