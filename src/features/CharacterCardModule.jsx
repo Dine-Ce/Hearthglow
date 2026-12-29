@@ -74,6 +74,8 @@ export function CharacterCardModule({ ctx }) {
       model: "",
       reasoningEffort: "default",
       contextSummary: "",
+      memory: { persona: "", memory: "", summary: "" },
+      worldbook: "",
       worldBookIds: [],
       mcpIds: [],
       toolsEnabled: null,

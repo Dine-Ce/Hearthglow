@@ -200,7 +200,13 @@ function HtmlArtCard({ code, html, lang }) {
 
 function buildSystemPrompt(s, a, includeMood) {
   const prefs = s.phonePrefs || {};
-  const isPrimaryBot = a.id === "01";
+  const botMemories = s.memoryEnabled !== false
+    ? (s.memories || []).filter((m) => m.botId === a.id)
+    : [];
+  const botMemoryText = botMemories
+    .map((m) => (m.title ? `[${m.title}] ${m.content}` : m.content))
+    .filter(Boolean)
+    .join("\n");
   const blocks = [
     a.name ? `你的名字：${a.name}` : "",
     a.gender ? `你的性别：${a.gender}` : "",
@@ -210,10 +216,11 @@ function buildSystemPrompt(s, a, includeMood) {
     a.extraPrompt ? `【其他提示词】\n${a.extraPrompt}` : "",
     a.contextSummary ? `【早前对话压缩摘要】\n${a.contextSummary}` : "",
     a.lastChat ? `最近一次聊天记录/摘要：\n${a.lastChat}` : "",
-    isPrimaryBot ? s.memory?.persona : "",
-    isPrimaryBot ? s.memory?.memory : "",
-    isPrimaryBot ? s.memory?.summary : "",
-    isPrimaryBot ? s.worldbook : "",
+    a.memory?.persona || "",
+    a.memory?.memory || "",
+    a.memory?.summary || "",
+    botMemoryText ? `【专属长期记忆】\n${botMemoryText}` : "",
+    a.worldbook || "",
     `你的当前外观：${describeLook(a.look, a.name || "小机")}`,
     `对方的当前外观：${describeLook(s.human?.look, s.human?.name || "小镇居民")}`,
   ];
@@ -237,9 +244,7 @@ function buildSystemPrompt(s, a, includeMood) {
   const selectedWbIds = Array.isArray(a.worldBookIds) ? a.worldBookIds : [];
   const activeBooks = selectedWbIds.length
     ? wbList.filter((w) => selectedWbIds.includes(w.id))
-    : isPrimaryBot
-      ? wbList.filter((w) => w.enabled)
-      : [];
+    : [];
   for (const wb of activeBooks) {
     const entriesText = (wb.entries || [])
       .map((en) => (en.keywords ? `[${en.keywords}] ${en.content}` : en.content))
@@ -477,6 +482,8 @@ export function MessagesApp({ ctx, onBack }) {
       model: "",
       reasoningEffort: "default",
       contextSummary: "",
+      memory: { persona: "", memory: "", summary: "" },
+      worldbook: "",
       worldBookIds: [],
       mcpIds: [],
       toolsEnabled: null,
@@ -1844,13 +1851,16 @@ export function MessagesApp({ ctx, onBack }) {
                 {cardTab === "api" && <Api ctx={ctx} />}
                 {cardTab === "memory" && (
                   <>
-                    <MemoryFields value={s.memory} onChange={(memory) => patch({ memory })} />
+                    <MemoryFields
+                      value={a.memory || { persona: "", memory: "", summary: "" }}
+                      onChange={(memory) => editA({ memory })}
+                    />
                     <label className="hgModalField">
                       世界书
                       <textarea
                         rows={4}
-                        value={s.worldbook}
-                        onChange={(e) => patch({ worldbook: e.target.value })}
+                        value={a.worldbook || ""}
+                        onChange={(e) => editA({ worldbook: e.target.value })}
                       />
                     </label>
                   </>

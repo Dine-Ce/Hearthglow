@@ -410,6 +410,8 @@ export function fresh() {
         model: "",
         reasoningEffort: "default",
         contextSummary: "",
+        memory: { persona: "", memory: "", summary: "" },
+        worldbook: "",
         worldBookIds: [],
         mcpIds: [],
         toolsEnabled: null,
@@ -612,6 +614,12 @@ export function importSave(raw) {
         ? a.reasoningEffort
         : "default",
       contextSummary: str(a.contextSummary, 12000),
+      memory: {
+        persona: str(a.memory?.persona),
+        memory: str(a.memory?.memory),
+        summary: str(a.memory?.summary),
+      },
+      worldbook: str(a.worldbook),
       worldBookIds: Array.isArray(a.worldBookIds)
         ? a.worldBookIds.filter((x) => typeof x === "string").slice(0, 50)
         : [],
