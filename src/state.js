@@ -1406,6 +1406,11 @@ export async function complete(api, key, messages, opts = {}) {
   if (opts.reasoningEffort && opts.reasoningEffort !== "default") {
     body.reasoning_effort = opts.reasoningEffort;
   }
+  const wantStream = typeof opts.onChunk === "function";
+  if (wantStream) {
+    body.stream = true;
+    body.stream_options = { include_usage: true };
+  }
   let res;
   try {
     res = await fetch(chatEndpoint(api.url), {
@@ -1417,7 +1422,7 @@ export async function complete(api, key, messages, opts = {}) {
         Authorization: `Bearer ${key.trim()}`,
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(wantStream ? 120000 : 60000),
     });
   } catch (e) {
     if (e instanceof TypeError && /URL/i.test(e.message))
@@ -1426,15 +1431,59 @@ export async function complete(api, key, messages, opts = {}) {
     throw new Error("连接失败：检查地址、网络和 API 的跨域设置");
   }
   if (!res.ok) throw new Error(`API 返回 HTTP ${res.status}`);
+  const ctype = (res.headers.get("content-type") || "").toLowerCase();
+  if (wantStream && ctype.includes("text/event-stream") && res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buf = "";
+    let content = "";
+    let thought = "";
+    let tokens = null;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop() || "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const json = JSON.parse(payload);
+          if (typeof json.usage?.total_tokens === "number") tokens = json.usage.total_tokens;
+          const delta = json.choices?.[0]?.delta || {};
+          let changed = false;
+          if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
+            thought += delta.reasoning_content;
+            changed = true;
+          }
+          if (typeof delta.content === "string" && delta.content) {
+            content += delta.content;
+            changed = true;
+          }
+          if (changed) opts.onChunk({ content, thought });
+        } catch {
+          // ignore malformed SSE chunk
+        }
+      }
+    }
+    if (!content.trim() && !thought.trim()) throw new Error("API 没有返回文字");
+    if (opts.raw) return { content, thought, tokens, model };
+    return content;
+  }
   const data = await res.json();
   const msg = data.choices?.[0]?.message || {};
   const content = msg.content;
   if (typeof content !== "string" || !content.trim())
     throw new Error("API 没有返回文字");
   if (opts.raw) {
+    const thought = typeof msg.reasoning_content === "string" ? msg.reasoning_content : "";
+    if (wantStream && (content || thought)) opts.onChunk({ content, thought });
     return {
       content,
-      thought: typeof msg.reasoning_content === "string" ? msg.reasoning_content : "",
+      thought,
       tokens: typeof data.usage?.total_tokens === "number" ? data.usage.total_tokens : null,
       model,
     };

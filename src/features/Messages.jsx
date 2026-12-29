@@ -371,6 +371,8 @@ export function MessagesApp({ ctx, onBack }) {
   const [pendingFile, setPendingFile] = useState(null);
   const [quote, setQuote] = useState(null);
   const [waiting, setWaiting] = useState(false);
+  const [streamingMsg, setStreamingMsg] = useState(null);
+  const [viewportBox, setViewportBox] = useState(null);
   const [selectedIdx, setSelectedIdx] = useState(null);
   const [editingIdx, setEditingIdx] = useState(null);
   const [editText, setEditText] = useState("");
@@ -409,10 +411,28 @@ export function MessagesApp({ ctx, onBack }) {
 
   const endRef = useRef(null);
   useEffect(() => {
-    if (view === "botChat") {
-      endRef.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [view, a.messages, waiting]);
+    if (view !== "botChat") return;
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [view, a.messages, waiting, streamingMsg?.content, streamingMsg?.thought]);
+
+  useEffect(() => {
+    if (view !== "botChat" && view !== "contactChat") return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      setViewportBox({
+        top: Math.max(0, Math.round(vv.offsetTop || 0)),
+        height: Math.round(vv.height),
+      });
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+    };
+  }, [view]);
 
   const activeContact = (s.contacts || []).find((c) => c.id === activeContactId) || null;
   const currentModel = a.model || s.defaultModels?.chat || s.api?.model || "";
@@ -616,7 +636,7 @@ export function MessagesApp({ ctx, onBack }) {
     }
   }
 
-  async function requestReply(historyForBot, botObj = a) {
+  async function requestReply(historyForBot, botObj = a, opts = {}) {
     const resolvedModel = botObj.model || s.defaultModels?.chat || s.api?.model || "";
     if (!s.api?.url || !resolvedModel || !secret?.trim()) {
       tell?.("离线模式：先点右上角模型设置或到接口页填模型和 Key");
@@ -649,6 +669,7 @@ export function MessagesApp({ ctx, onBack }) {
         raw: true,
         model: resolvedModel,
         reasoningEffort: botObj.reasoningEffort || "default",
+        onChunk: opts.onStream,
       },
     );
     if (includeMood) markMoodSeen(botKey);
@@ -836,14 +857,18 @@ export function MessagesApp({ ctx, onBack }) {
     setShowPlusMenu(false);
 
     setWaiting(true);
+    setStreamingMsg(null);
     try {
-      const reply = await requestReply(nextHistory);
+      const reply = await requestReply(nextHistory, a, {
+        onStream: (chunk) => setStreamingMsg(chunk),
+      });
       if (reply) {
         editA({ messages: [...nextHistory, reply].slice(-200) });
       }
     } catch (err) {
       tell?.(err.message || "发送失败");
     } finally {
+      setStreamingMsg(null);
       setWaiting(false);
     }
   }
@@ -976,12 +1001,16 @@ export function MessagesApp({ ctx, onBack }) {
     editA({ messages: nextHistory });
     setSelectedIdx(null);
     setWaiting(true);
+    setStreamingMsg(null);
     try {
-      const reply = await requestReply(nextHistory);
+      const reply = await requestReply(nextHistory, a, {
+        onStream: (chunk) => setStreamingMsg(chunk),
+      });
       if (reply) editA({ messages: [...nextHistory, reply].slice(-200) });
     } catch (err) {
       tell?.(err.message || "重发失败");
     } finally {
+      setStreamingMsg(null);
       setWaiting(false);
     }
   }
@@ -994,8 +1023,11 @@ export function MessagesApp({ ctx, onBack }) {
     if (!baseHistory.length) return;
     setSelectedIdx(null);
     setWaiting(true);
+    setStreamingMsg(null);
     try {
-      const reply = await requestReply(baseHistory);
+      const reply = await requestReply(baseHistory, a, {
+        onStream: (chunk) => setStreamingMsg(chunk),
+      });
       if (reply) {
         const updated = [...baseHistory, reply, ...a.messages.slice(idx + 1)].slice(-200);
         editA({ messages: updated });
@@ -1003,6 +1035,7 @@ export function MessagesApp({ ctx, onBack }) {
     } catch (err) {
       tell?.(err.message || "重刷失败");
     } finally {
+      setStreamingMsg(null);
       setWaiting(false);
     }
   }
@@ -1255,10 +1288,13 @@ export function MessagesApp({ ctx, onBack }) {
 
   // ============ 1. 聊天窗口（小机） ============
   if (view === "botChat") {
+    const shellStyle = viewportBox
+      ? { ...customStyle, top: `${viewportBox.top}px`, height: `${viewportBox.height}px` }
+      : customStyle;
     return (
       <main
-        className={`hgPhone hgMsgShell phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
-        style={customStyle}
+        className={`hgPhone hgMsgShell hgMsgFixed phone-theme-${phoneTheme} phone-mat-${phoneMaterial}`}
+        style={shellStyle}
       >
         <div className="hgPhoneAmbient" aria-hidden="true">
           <span className="hgOrb orb1" />
@@ -1530,13 +1566,32 @@ export function MessagesApp({ ctx, onBack }) {
                 </span>
               )}
               <div className="hgMsgGroup bot">
-                <div className="hgBubble bot hgTypingBubble" aria-label="正在回复">
-                  <span className="hgTypingDots">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </div>
+                {prefs.showThought !== false && streamingMsg?.thought && (
+                  <details className="hgThoughtBox" open>
+                    <summary>
+                      <span className="hgThoughtCheck">…</span>
+                      <span>深度思考</span>
+                    </summary>
+                    <p>{streamingMsg.thought}</p>
+                  </details>
+                )}
+                {streamingMsg?.content ? (
+                  <div className="hgBubbleStack bot">
+                    {(prefs.multiBubble !== false ? splitBubbles(streamingMsg.content) : [streamingMsg.content]).map((line, li) => (
+                      <div key={`st-${li}`} className="hgBubble bot">
+                        <span>{line}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="hgBubble bot hgTypingBubble" aria-label="正在回复">
+                    <span className="hgTypingDots">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           )}
