@@ -1575,10 +1575,14 @@ export function MessagesApp({ ctx, onBack }) {
               )}
               <div className="hgMsgGroup bot">
                 {prefs.showThought !== false && streamingMsg?.thought && (
-                  <details className="hgThoughtBox" open>
+                  <details className="hgThoughtBox is-thinking" open>
                     <summary>
-                      <span className="hgThoughtCheck">…</span>
-                      <span>深度思考</span>
+                      <svg className="hgSparkleIcon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5Z" />
+                        <path d="M19 4v4M17 6h4" />
+                        <circle cx="5.5" cy="18.5" r="1.5" />
+                      </svg>
+                      <span>深度思考中…</span>
                     </summary>
                     <p>{streamingMsg.thought}</p>
                   </details>
