@@ -1317,8 +1317,13 @@ export function MessagesApp({ ctx, onBack }) {
                   onClick={() => setShowModelBar(!showModelBar)}
                   title="选择模型与思考强度"
                 >
-                  <span>{(currentModel || "选模型").replace(/^.*\//, "").slice(0, 14)}</span>
+                  <svg className="hgSparkleIcon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5Z" />
+                    <path d="M19 4v4M17 6h4" />
+                    <circle cx="5.5" cy="18.5" r="1.5" />
+                  </svg>
                   <span className="hgEffortTag">{EFFORT_LABELS[currentEffort] || "默认"}</span>
+                  <span className="hgModelChevron">▾</span>
                 </button>
               </span>
             </span>
@@ -1396,10 +1401,14 @@ export function MessagesApp({ ctx, onBack }) {
                 )}
                 <div className={"hgMsgGroup " + (isUser ? "me" : "bot")}>
                   {!isUser && prefs.showThought !== false && m.thought && (
-                    <details className="hgThoughtBox">
+                    <details className={"hgThoughtBox" + (m.streaming ? " is-thinking" : "")}>
                       <summary>
-                        <span className="hgThoughtCheck">✓</span>
-                        <span>深度思考</span>
+                        <svg className="hgSparkleIcon" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5Z" />
+                          <path d="M19 4v4M17 6h4" />
+                          <circle cx="5.5" cy="18.5" r="1.5" />
+                        </svg>
+                        <span>{m.streaming ? "深度思考中…" : "深度思考"}</span>
                       </summary>
                       <p>{m.thought}</p>
                     </details>
