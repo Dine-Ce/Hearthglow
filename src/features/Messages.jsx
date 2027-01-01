@@ -1301,32 +1301,46 @@ export function MessagesApp({ ctx, onBack }) {
             <I n="back" size={18} />
           </button>
           <div className="hgChatHeadBtn">
-            <span className="hgChatHeadAvatar">
-              {a.avatar ? (
-                <img src={a.avatar} alt={a.name || "小机头像"} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} />
-              ) : (
-                <Avatar look={a.look} />
-              )}
-            </span>
-            <span className="hgChatHeadMeta">
-              <span className="hgHeadNameWrap">
-                <b>{a.name || "未命名小机"}</b>
-                <button
-                  type="button"
-                  className="hgHeadModelPill"
-                  onClick={() => setShowModelBar(!showModelBar)}
-                  title="选择模型与思考强度"
-                >
-                  <svg className="hgSparkleIcon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5Z" />
-                    <path d="M19 4v4M17 6h4" />
-                    <circle cx="5.5" cy="18.5" r="1.5" />
-                  </svg>
-                  <span className="hgEffortTag">{EFFORT_LABELS[currentEffort] || "默认"}</span>
-                  <span className="hgModelChevron">▾</span>
-                </button>
-              </span>
-            </span>
+            <button
+              type="button"
+              className="hgHeadIconPill"
+              onClick={() => setShowModelBar(!showModelBar)}
+              title="切换思考强度"
+              aria-label="切换思考强度"
+            >
+              <svg className="hgSparkleIcon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5Z" />
+                <path d="M19 4v4M17 6h4" />
+                <circle cx="5.5" cy="18.5" r="1.5" />
+              </svg>
+            </button>
+            <span className="hgHeadCenterName">{a.name || "未命名小机"}</span>
+            <button
+              type="button"
+              className="hgHeadIconPill hgModelLogoPill"
+              onClick={() => setShowModelBar(!showModelBar)}
+              title={"模型：" + (currentModel || "默认")}
+              aria-label="选择模型"
+            >
+              <svg className="hgModelLogoIcon" viewBox="0 0 24 24" aria-hidden="true">
+                {(() => {
+                  const ml = String(currentModel || "").toLowerCase();
+                  if (ml.includes("gemini") || ml.includes("google")) {
+                    return <path d="M12 2.5C12.8 8.2 15.8 11.2 21.5 12c-5.7.8-8.7 3.8-9.5 9.5-.8-5.7-3.8-8.7-9.5-9.5 5.7-.8 8.7-3.8 9.5-9.5Z" fill="#5b8def" stroke="none" />;
+                  }
+                  if (ml.includes("claude") || ml.includes("anthropic")) {
+                    return <g stroke="#d97757" strokeWidth="2.1" strokeLinecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" /></g>;
+                  }
+                  if (ml.includes("deepseek")) {
+                    return <path d="M4.5 13.5c2-4 5.5-5.5 9.5-4.5 2.5.6 4.5 2.2 5.5 4-1.5 2.6-4.5 4.5-8.5 4.5-3.2 0-5.4-1.5-6.5-4Z" fill="#4f6ef7" stroke="none" />;
+                  }
+                  if (ml.includes("gpt") || ml.includes("o1") || ml.includes("o3") || ml.includes("openai")) {
+                    return <g fill="none" stroke="#2f2e3a" strokeWidth="1.9"><circle cx="12" cy="12" r="7.5" /><path d="M12 4.5v15M5.5 8.2l13 7.6M18.5 8.2l-13 7.6" /></g>;
+                  }
+                  return <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z" fill="none" stroke="#6c63a6" strokeWidth="1.9" />;
+                })()}
+              </svg>
+            </button>
           </div>
           <div className="hgTopRightCol">
             <button

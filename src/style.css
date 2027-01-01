@@ -5101,3 +5101,45 @@ main.chat {
 .hgThoughtBox.is-thinking summary {
   animation: hgThinkPulse 1.6s ease-in-out infinite;
 }
+
+/* v1.0.28: Clear frosted glass top bar (thinking icon + name + model logo icon) */
+.hgChatHeadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.hgHeadIconPill {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 3px 12px rgba(60, 68, 100, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #4b4768;
+  cursor: pointer;
+  padding: 0;
+}
+.hgHeadIconPill:active {
+  transform: scale(0.95);
+}
+.hgHeadCenterName {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2f2d42;
+  letter-spacing: 0.02em;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hgModelLogoIcon {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
